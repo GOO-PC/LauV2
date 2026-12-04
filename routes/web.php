@@ -4,6 +4,7 @@ use App\Http\Controllers\Autenticacion\SesionController;
 use App\Http\Controllers\ArchivoGestionesController;
 use App\Http\Controllers\CatalogosController;
 use App\Http\Controllers\GestionesController;
+use App\Http\Controllers\GeocodificarDomicilioController;
 use App\Http\Controllers\PanelGestionesController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/',[PanelGestionesController::class,'indice'])->name('home');
         Route::get('/gestiones',[GestionesController::class,'indice'])->name('gestiones.indice');
         Route::get('/gestiones/nueva',[GestionesController::class,'nueva'])->name('gestiones.nueva');
+        Route::post('/gestiones/ubicar-direccion', GeocodificarDomicilioController::class)->middleware('throttle:30,1')->name('gestiones.geocodificar');
         Route::post('/gestiones',[GestionesController::class,'guardar'])->name('gestiones.guardar');
         Route::get('/gestiones/archivos',[ArchivoGestionesController::class,'indice'])->name('gestiones.archivos');
         Route::post('/gestiones/archivos/{anio}',[ArchivoGestionesController::class,'archivar'])->whereNumber('anio')->name('gestiones.archivar');

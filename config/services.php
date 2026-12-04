@@ -2,6 +2,12 @@
 
 return [
 
+    'geocodificacion' => [
+        'url' => env('GEOCODIFICACION_URL', 'https://nominatim.openstreetmap.org/search'),
+        'user_agent' => env('GEOCODIFICACION_USER_AGENT', 'LauraGestiones/1.0 (+'.env('APP_URL', 'http://localhost').')'),
+        'ca_bundle' => env('GEOCODIFICACION_CA_BUNDLE'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

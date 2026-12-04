@@ -25,7 +25,8 @@ class ArchivoAnualMysqlTest extends TestCase
         DB::table('subdirecciones')->insert(['ID_Subdireccion'=>1,'Subdireccion'=>'Subdirección de prueba','ID_AreaResponsable'=>1]);
         DB::table('tiposgestion')->insert(['ID_TipoGestion'=>1,'TipoGestion'=>'Tipo de prueba','ID_AreaResponsable'=>1]);
         DB::table('control_gestiones')->insert(['id'=>1,'ultimo_id'=>20,'importacion_completa'=>1]);
-        DB::table('colonias')->insert(['id_colonia'=>1,'nombre'=>'Colonia de prueba','clave_normalizada'=>hash('sha256','colonia')]);
+        DB::table('alcaldias')->insert(['ID_Alcaldia'=>11,'Alcaldia'=>'MIGUEL HIDALGO']);
+        DB::table('colonias')->insert(['id_colonia'=>1,'nombre'=>'Colonia de prueba','id_alcaldia'=>11,'clave_normalizada'=>hash('sha256','colonia')]);
         DB::table('calles')->insert(['id_calle'=>1,'nombre'=>'Calle de prueba','clave_normalizada'=>hash('sha256','calle')]);
         DB::table('calles_colonias')->insert(['id_calle'=>1,'id_colonia'=>1]);
         DB::table('codigos_postales')->insert(['codigo_postal'=>'01400']);

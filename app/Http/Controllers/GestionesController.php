@@ -44,11 +44,12 @@ class GestionesController extends Controller
 
     public function nueva()
     {
-        $colonias = DB::table('colonias as c')->leftJoin('alcaldias as a','a.ID_Alcaldia','=','c.id_alcaldia')
-            ->where('c.activo',1)->select('c.id_colonia','c.nombre','a.Alcaldia as alcaldia')->orderBy('c.nombre')->get();
+        $colonias = DomiciliosGestiones::coloniasDisponibles()
+            ->select('c.id_colonia','c.nombre','a.Alcaldia as alcaldia')->orderBy('c.nombre')->get();
+        $idsColonias = $colonias->pluck('id_colonia');
         $callesPorColonia = DB::table('calles_colonias as cc')->join('calles as c','c.id_calle','=','cc.id_calle')
-            ->where('c.activo',1)->select('cc.id_colonia','c.id_calle','c.nombre')->orderBy('c.nombre')->get()->groupBy('id_colonia');
-        $codigosPorColonia = DB::table('colonias_codigos_postales')->orderBy('codigo_postal')->get()->groupBy('id_colonia');
+            ->whereIn('cc.id_colonia',$idsColonias)->where('c.activo',1)->select('cc.id_colonia','c.id_calle','c.nombre')->orderBy('c.nombre')->get()->groupBy('id_colonia');
+        $codigosPorColonia = DB::table('colonias_codigos_postales')->whereIn('id_colonia',$idsColonias)->orderBy('codigo_postal')->get()->groupBy('id_colonia');
         $tipos = DB::table('tiposgestion')->where('Activo',1)->where('Estatus',1)->select('ID_TipoGestion','TipoGestion')->orderBy('TipoGestion')->get();
         $areas = DB::table('areasresponsables')->where('Activo',1)->where('Estatus',1)->select('ID_AreaResponsable','AreaResponsable')->orderBy('AreaResponsable')->get();
         $subdirecciones = DB::table('subdirecciones')->where('Activo',1)->where('Estatus',1)->select('ID_Subdireccion','Subdireccion')->orderBy('Subdireccion')->get();

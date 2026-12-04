@@ -2,14 +2,22 @@
 
 namespace App\Servicios\Gestiones;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class DomiciliosGestiones
 {
+    public static function coloniasDisponibles(): Builder
+    {
+        return DB::table('colonias as c')->join('alcaldias as a', 'a.ID_Alcaldia', '=', 'c.id_alcaldia')
+            ->where('c.activo', 1)->whereRaw('UPPER(TRIM(a.Alcaldia)) = ?', ['MIGUEL HIDALGO']);
+    }
+
     /** Se llama dentro de la transacción y el bloqueo global de folios. */
     public function obtener(array $datos, string $rol, int $folio): ?int
     {
+        $datos = NormalizarCaptura::datos($datos);
         $colonia = isset($datos['id_colonia_'.$rol]) ? (int) $datos['id_colonia_'.$rol] : null;
         if (!$colonia) { return null; }
         $calle = isset($datos['id_calle_'.$rol]) ? (int) $datos['id_calle_'.$rol] : null;
@@ -17,8 +25,9 @@ class DomiciliosGestiones
         $exterior = $datos['numero_exterior_'.$rol] ?? null;
         $interior = $datos['numero_interior_'.$rol] ?? null;
         $texto = $datos['calle_texto_'.$rol] ?? null;
-        if (!DB::table('colonias')->where('id_colonia',$colonia)->where('activo',1)->exists()) {
-            throw ValidationException::withMessages(['id_colonia_'.$rol=>'La colonia no está disponible.']);
+        $registroColonia = self::coloniasDisponibles()->where('c.id_colonia', $colonia)->first(['c.id_alcaldia']);
+        if (!$registroColonia) {
+            throw ValidationException::withMessages(['id_colonia_'.$rol=>'Selecciona una colonia activa de Miguel Hidalgo.']);
         }
         if ($calle !== null && !DB::table('calles_colonias as cc')->join('calles as c','c.id_calle','=','cc.id_calle')
                 ->where('cc.id_colonia',$colonia)->where('cc.id_calle',$calle)->where('c.activo',1)->exists()) {
@@ -30,8 +39,12 @@ class DomiciliosGestiones
         if ($codigo !== null && !DB::table('colonias_codigos_postales')->where('id_colonia',$colonia)->where('codigo_postal',$codigo)->exists()) {
             throw ValidationException::withMessages(['codigo_postal_'.$rol=>'El código postal no corresponde a la colonia.']);
         }
+        if ($calle === null) {
+            $calle = $this->registrarCalle($texto, (int) $registroColonia->id_alcaldia, $colonia, $rol);
+            $texto = null;
+        }
         $clave = [$calle,$colonia,$codigo,$exterior,$interior,$texto];
-        // No fusionar domicilios incompletos ni direcciones libres sin identidad comprobada.
+        // No fusionar domicilios sin un número exterior que permita identificarlos.
         if (!$calle || !$exterior || !preg_match('/^[0-9]/',trim($exterior)) || $texto) { $clave[] = ['nueva',$folio,$rol]; }
         $huella = hash('sha256', json_encode($clave, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));
         $existente = DB::table('domicilios')->where('huella',$huella)->value('id_domicilio');
@@ -40,6 +53,34 @@ class DomiciliosGestiones
             'id_calle'=>$calle,'id_colonia'=>$colonia,'codigo_postal'=>$codigo,'numero_exterior'=>$exterior,
             'numero_interior'=>$interior,'calle_texto'=>$texto,'huella'=>$huella,
         ], 'id_domicilio');
+    }
+
+    private function registrarCalle(string $nombre, int $alcaldia, int $colonia, string $rol): int
+    {
+        $nombre = NormalizarCaptura::calle($nombre);
+        $identidad = NormalizarCaptura::identidadCalle($nombre);
+        // Las claves importadas tienen su propio origen: comparar también sus nombres
+        // normalizados evita duplicarlas al capturar mayúsculas, espacios o acentos distintos.
+        $existente = DB::table('calles')->where('id_alcaldia', $alcaldia)
+            ->get(['id_calle', 'nombre', 'activo'])
+            ->first(fn ($calle) => NormalizarCaptura::identidadCalle($calle->nombre) === $identidad);
+
+        if ($existente) {
+            if (!(int) $existente->activo) {
+                throw ValidationException::withMessages(['calle_texto_'.$rol => 'La calle ya existe y está inactiva. Solicita la revisión del catálogo.']);
+            }
+            $id = (int) $existente->id_calle;
+            DB::table('calles')->where('id_calle', $id)->update(['nombre' => NormalizarCaptura::calle($existente->nombre)]);
+        } else {
+            $id = (int) DB::table('calles')->insertGetId([
+                'nombre' => $nombre, 'id_alcaldia' => $alcaldia, 'activo' => 1,
+                'clave_normalizada' => hash('sha256', 'captura|'.$alcaldia.'|'.$identidad),
+            ], 'id_calle');
+        }
+
+        DB::table('calles_colonias')->insertOrIgnore(['id_calle' => $id, 'id_colonia' => $colonia]);
+
+        return $id;
     }
 
     public function consultar(?int $id): ?object

@@ -49,6 +49,16 @@ Este parche se aplica sobre **Laura_Gestiones_Laravel13.zip**, la versión enfoc
 - Las tablas anuales se crean a partir de `gestiones` cuando se habilita el año, con iguales columnas y claves foráneas recreadas. Los domicilios, seguimientos, referencias de adjuntos y folios globales permanecen compartidos. 2025 queda protegida hasta 01/01/2027. Los expedientes archivados quedan de solo lectura incluso si estaban abiertos.
 - Nombres nuevos y documentación en español; nombres de columnas administrativas históricas conservados donde sostienen el contrato del código anterior. No se agregan módulos de Bitácoras, Minutas, Simpatizantes, Presupuestos ni Oficios.
 
+## Mapa de ubicación
+
+La captura de gestiones ofrece únicamente colonias activas de Miguel Hidalgo en ambos domicilios. Para agregar una calle, elija «Escriba calle libre» en el selector: solo entonces se habilita el campo de calle no catalogada. Al guardar la gestión se crea la calle (o se reutiliza la existente en la alcaldía), se vincula a la colonia y se usa su identificador en el domicilio, dentro de la misma transacción. Los textos de nuevas capturas y seguimientos se guardan en mayúsculas; los nombres de calles también homologan espacios y comparan acentos vocálicos sin confundir Ñ con N para evitar duplicados.
+
+El formulario de nueva gestión muestra un mapa al final. «Usar mi ubicación GPS» solicita permiso al navegador y llena latitud/longitud; requiere HTTPS o localhost (en un celular que acceda por una IP de la red, use HTTPS). «Ubicar dirección» consulta la calle del catálogo o libre, número exterior, colonia, alcaldía y CP del lugar de la gestión. El resultado es aproximado y el pin puede ajustarse con un clic o arrastrándolo. Si hay varias coincidencias, permite seleccionar otra.
+
+La búsqueda utiliza Nominatim mediante el servidor, solo al pulsar el botón, con resultados en caché durante un día y al menos dos segundos entre consultas nuevas para toda la aplicación. Debe respetarse la [política de uso de Nominatim](https://operations.osmfoundation.org/policies/nominatim/), que establece un máximo de una petición por segundo y prohíbe el autocompletado. Se puede cambiar el proveedor compatible mediante `GEOCODIFICACION_URL` y la identificación mediante `GEOCODIFICACION_USER_AGENT`. Si PHP carece de certificados raíz configurados, `GEOCODIFICACION_CA_BUNDLE` permite indicar la ruta a un archivo PEM de autoridades certificadoras; se mantiene la validación TLS.
+
+Las pruebas del formulario y del mapa se ejecutan con `node --test tests/JavaScript/*.test.cjs`; las pruebas del servidor y de la vista se incluyen en `php artisan test`.
+
 ## Límites y revisión
 
 No se ha ejecutado MySQL ni PHPUnit en el entorno de preparación. Se realizó comprobación de sintaxis PHP de los archivos corregidos, y carga relacional adaptada a SQLite del contenido exacto de los INSERT con comprobaciones de PK/UNIQUE/FK, longitudes, JSON y conteos; no sustituye MySQL. Las reglas semánticas geográficas son inferencias respaldadas por el propio dump, no certificación cartográfica externa. Los registros sin evidencia no se vinculan automáticamente. Los adjuntos físicos y la migración de usuarios quedan pendientes. Consulte `documentacion/MIGRACION.md` y `documentacion/PRUEBAS.md`.

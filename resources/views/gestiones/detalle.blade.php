@@ -19,6 +19,10 @@
  <p>{{ $domicilio->calle ?? $domicilio->calle_texto ?? 'Calle por confirmar' }} {{ $domicilio->numero_exterior }} @if($domicilio->numero_interior) Int. {{ $domicilio->numero_interior }} @endif<br>{{ $domicilio->colonia ?? 'Colonia por confirmar' }} · {{ $domicilio->codigo_postal ?? 'CP por confirmar' }}<br>{{ $domicilio->alcaldia ?? 'Alcaldía por confirmar' }}</p>
  @else<p class="muted">Sin domicilio identificado.</p>@endif</div>@endforeach</div>
 </div>
+<div class="panel-card p-4 mb-4">
+    <h2 class="h5 mb-3">Ubicación en el mapa</h2>
+    @include('gestiones.partials.mapa-ubicacion', ['editable' => false, 'latitud' => $registro->Latitud ?? null, 'longitud' => $registro->Longitud ?? null])
+</div>
 <div class="panel-card p-4 mb-4"><h2 class="h5">Datos completos del expediente</h2><p class="small muted">Se muestran también los campos heredados para conservar la trazabilidad. Los campos no aplicables aparecen vacíos.</p>
     <div class="row g-3">@foreach((array)$registro as $campo=>$valor) @continue(in_array($campo,['Descripcion','datos_geograficos_originales'],true))<div class="col-md-4"><small class="muted">{{ str_replace('_',' ',$campo) }}</small><div class="text-break">{{ $valor === null || $valor === '' ? '—' : $valor }}</div></div>@endforeach</div>
 @if($registro->datos_geograficos_originales)<details class="mt-3"><summary>Valores geográficos originales (auditoría)</summary><dl class="row">@foreach(json_decode($registro->datos_geograficos_originales,true) ?? [] as $campo=>$valor)<dt class="col-md-4">{{ $campo }}</dt><dd class="col-md-8">{{ $valor ?? '—' }}</dd>@endforeach</dl></details>@endif

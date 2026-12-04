@@ -2,11 +2,26 @@
 
 namespace App\Http\Requests;
 
+use App\Servicios\Gestiones\DomiciliosGestiones;
+use App\Servicios\Gestiones\NormalizarCaptura;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class GuardarGestion extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $datos = NormalizarCaptura::datos($this->all());
+        foreach (['gestion', 'solicitante'] as $rol) {
+            $libre = ($datos['id_calle_'.$rol] ?? null) === 'libre';
+            $datos['calle_libre_'.$rol] = $libre;
+            if ($libre) {
+                $datos['id_calle_'.$rol] = null;
+            }
+        }
+        $this->merge($datos);
+    }
+
     public function authorize(): bool
     {
         return $this->user()?->accede('circunscripciones') ?? false;
@@ -35,9 +50,12 @@ class GuardarGestion extends FormRequest
         foreach (['gestion','solicitante'] as $rol) {
             $requerida = $rol === 'gestion' ? 'required' : 'required_if:domicilio_solicitante_mismo,0';
             $excluir = $rol === 'solicitante' ? ['exclude_if:domicilio_solicitante_mismo,1'] : [];
-            $reglas['id_colonia_'.$rol] = [...$excluir,$requerida,'nullable','integer',Rule::exists('colonias','id_colonia')->where('activo',1)];
-            $reglas['id_calle_'.$rol] = [...$excluir,'nullable','integer',Rule::exists('calles','id_calle')->where('activo',1)];
-            $reglas['calle_texto_'.$rol] = [...$excluir,'nullable','string','max:255'];
+            $domicilioRequerido = $rol === 'gestion' || !$this->boolean('domicilio_solicitante_mismo');
+            $libre = $this->boolean('calle_libre_'.$rol);
+            $reglas['id_colonia_'.$rol] = [...$excluir,$requerida,'nullable','integer',Rule::exists('colonias','id_colonia')
+                ->where(fn ($consulta) => $consulta->whereIn('id_colonia', DomiciliosGestiones::coloniasDisponibles()->select('c.id_colonia')))];
+            $reglas['id_calle_'.$rol] = [...$excluir,Rule::requiredIf($domicilioRequerido && !$libre),'nullable','integer',Rule::exists('calles','id_calle')->where('activo',1)];
+            $reglas['calle_texto_'.$rol] = [...$excluir,Rule::requiredIf($domicilioRequerido && $libre),'nullable','string','max:255'];
             $reglas['codigo_postal_'.$rol] = [...$excluir,'nullable','regex:/^[0-9]{5}$/',Rule::exists('codigos_postales','codigo_postal')];
             $reglas['numero_exterior_'.$rol] = [...$excluir,'nullable','string','max:100'];
             $reglas['numero_interior_'.$rol] = [...$excluir,'nullable','string','max:100'];

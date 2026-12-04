@@ -3,7 +3,7 @@
 @section('section','Gestiones · Nueva gestión')
 @section('content')
 <div class="mb-4"><h1 class="h3">Nueva gestión</h1><p class="muted">La gestión se guardará con un folio único, compartido por todos los años.</p></div>
-<form method="POST" action="{{ route('gestiones.guardar') }}" class="panel-card p-4">@csrf
+<form id="formNuevaGestion" method="POST" action="{{ route('gestiones.guardar') }}" class="panel-card p-4">@csrf
  <h2 class="h5 mb-3">Datos de contacto</h2>
  <div class="row g-3">
   <div class="col-md-4"><label class="form-label" for="nombre">Nombre *</label><input id="nombre" class="form-control" name="Nombre" value="{{ old('Nombre') }}" maxlength="75" required></div>
@@ -27,36 +27,19 @@
   <div class="col-12"><label class="form-label" for="descripcion">Descripción *</label><textarea id="descripcion" class="form-control" name="Descripcion" rows="4" required>{{ old('Descripcion') }}</textarea></div>
   <div class="col-md-6"><label class="form-label" for="fsuac">Folio SUAC</label><input class="form-control" id="fsuac" name="FSUAC" value="{{ old('FSUAC') }}"></div>
   <div class="col-md-6"><label class="form-label" for="fcesac">Folio CESAC</label><input class="form-control" id="fcesac" name="FCESAC" value="{{ old('FCESAC') }}"></div>
+ </div>
+ <hr class="my-4"><h2 class="h5 mb-3">Ubicación en el mapa</h2>
+ <p class="muted">Usa el GPS del dispositivo o ubica la dirección del lugar de la gestión. Revisa el pin y, si hace falta, arrástralo hasta el punto correcto.</p>
+ <div class="row g-3 mb-3">
   <div class="col-md-6"><label class="form-label" for="latitud">Latitud (opcional)</label><input class="form-control" id="latitud" name="Latitud" type="number" step="0.0000001" min="-90" max="90" value="{{ old('Latitud') }}"></div>
   <div class="col-md-6"><label class="form-label" for="longitud">Longitud (opcional)</label><input class="form-control" id="longitud" name="Longitud" type="number" step="0.0000001" min="-180" max="180" value="{{ old('Longitud') }}"></div>
  </div>
+ @include('gestiones.partials.mapa-ubicacion', ['editable' => true, 'latitud' => old('Latitud'), 'longitud' => old('Longitud')])
  <div class="mt-4 d-flex justify-content-end gap-2"><a class="btn btn-outline-secondary" href="{{ route('gestiones.indice') }}">Cancelar</a><button class="btn btn-primary" type="submit"><i class="bi bi-check-circle me-1"></i> Guardar gestión</button></div>
 </form>
 @endsection
 
 @push('scripts')
-<script>
-(() => {
- const calles = {{ Illuminate\Support\Js::from($callesPorColonia) }};
- const codigos = {{ Illuminate\Support\Js::from($codigosPorColonia) }};
- for (const bloque of document.querySelectorAll('[data-domicilio]')) {
-   const colonia=bloque.querySelector('[data-colonia]'), calle=bloque.querySelector('[data-calle]'), cp=bloque.querySelector('[data-cp]'), texto=bloque.querySelector('[data-texto]');
-   const actualizar=(inicial=false)=>{
-     const calleAnterior=inicial?calle.dataset.anterior:calle.value, cpAnterior=inicial?cp.dataset.anterior:cp.value;
-     calle.replaceChildren(new Option('Seleccione o escriba calle libre...',''));
-     cp.replaceChildren(new Option('Sin confirmar',''));
-     for(const c of calles[colonia.value]||[]) calle.add(new Option(c.nombre,String(c.id_calle)));
-     for(const c of codigos[colonia.value]||[]) cp.add(new Option(c.codigo_postal,c.codigo_postal));
-     if([...calle.options].some(o=>o.value===calleAnterior)) calle.value=calleAnterior;
-     if([...cp.options].some(o=>o.value===cpAnterior)) cp.value=cpAnterior;
-     else if(cp.options.length===2) cp.selectedIndex=1;
-   };
-   colonia.addEventListener('change',()=>actualizar()); calle.addEventListener('change',()=>{if(calle.value) texto.value='';});
-   texto.addEventListener('input',()=>{if(texto.value) calle.value='';}); actualizar(true);
- }
- const mismo=document.getElementById('mismo'), contenedor=document.getElementById('domicilio-solicitante');
- const cambiar=()=>{const ocultar=mismo.value==='1';contenedor.hidden=ocultar;for(const campo of contenedor.querySelectorAll('input,select')) campo.disabled=ocultar;};
- mismo.addEventListener('change',cambiar);cambiar();
-})();
-</script>
+<script type="application/json" id="domiciliosCatalogos">{!! Illuminate\Support\Js::encode(['calles' => $callesPorColonia, 'codigos' => $codigosPorColonia]) !!}</script>
+<script src="{{ asset('laura/js/gestiones-domicilios.js') }}?v=1"></script>
 @endpush

@@ -10,6 +10,7 @@ class OperacionesGestiones
 {
     public function crear(array $datos, int $usuario): int
     {
+        $datos = NormalizarCaptura::datos($datos);
         return DB::transaction(function () use ($datos, $usuario): int {
             $control = $this->bloquearControl();
             $fecha = $datos['FechaGestion'];
@@ -59,6 +60,7 @@ class OperacionesGestiones
 
     public function registrarSeguimiento(int $id, string $seguimiento, int $usuario): void
     {
+        $seguimiento = NormalizarCaptura::texto($seguimiento);
         DB::transaction(function () use ($id, $seguimiento, $usuario): void {
             $this->bloquearControl();
             $gestion = DB::table('gestiones')->where('ID_Gestion', $id)->lockForUpdate()->first();
