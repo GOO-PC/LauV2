@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\GuardarGestion;
 use App\Servicios\Gestiones\OperacionesGestiones;
+use App\Servicios\Gestiones\DomiciliosGestiones;
 use App\Servicios\Gestiones\PoliticaArchivoAnual;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,32 +44,21 @@ class GestionesController extends Controller
 
     public function nueva()
     {
-        return view('gestiones.nueva', $this->opcionesFormulario() + ['registro' => null]);
-    }
-
-    public function editar(int $gestion)
-    {
-        $referencia = DB::table('registro_identificadores_gestion')->where('ID_Gestion', $gestion)->first();
-        abort_if(!$referencia, 404);
-        abort_if($referencia->anio_archivo !== null, 409, 'El expediente archivado es de solo lectura.');
-
-        $registro = DB::table('gestiones')->where('ID_Gestion', $gestion)->first();
-        abort_if(!$registro, 404);
-        abort_if((int) $registro->Estatus >= 3 || (int) $registro->Activo === 0, 409, 'La gestión ya no se puede editar.');
-
-        return view('gestiones.nueva', $this->opcionesFormulario() + ['registro' => $registro]);
+        $colonias = DB::table('colonias as c')->leftJoin('alcaldias as a','a.ID_Alcaldia','=','c.id_alcaldia')
+            ->where('c.activo',1)->select('c.id_colonia','c.nombre','a.Alcaldia as alcaldia')->orderBy('c.nombre')->get();
+        $callesPorColonia = DB::table('calles_colonias as cc')->join('calles as c','c.id_calle','=','cc.id_calle')
+            ->where('c.activo',1)->select('cc.id_colonia','c.id_calle','c.nombre')->orderBy('c.nombre')->get()->groupBy('id_colonia');
+        $codigosPorColonia = DB::table('colonias_codigos_postales')->orderBy('codigo_postal')->get()->groupBy('id_colonia');
+        $tipos = DB::table('tiposgestion')->where('Activo',1)->where('Estatus',1)->select('ID_TipoGestion','TipoGestion')->orderBy('TipoGestion')->get();
+        $areas = DB::table('areasresponsables')->where('Activo',1)->where('Estatus',1)->select('ID_AreaResponsable','AreaResponsable')->orderBy('AreaResponsable')->get();
+        $subdirecciones = DB::table('subdirecciones')->where('Activo',1)->where('Estatus',1)->select('ID_Subdireccion','Subdireccion')->orderBy('Subdireccion')->get();
+        return view('gestiones.nueva',compact('colonias','tipos','areas','subdirecciones','callesPorColonia','codigosPorColonia'));
     }
 
     public function guardar(GuardarGestion $solicitud, OperacionesGestiones $operaciones)
     {
         $id = $operaciones->crear($solicitud->validated(), (int) $solicitud->user()->getAuthIdentifier());
         return redirect()->route('gestiones.detalle', $id)->with('exito', 'Gestión registrada con folio '.$id.'.');
-    }
-
-    public function actualizar(GuardarGestion $solicitud, int $gestion, OperacionesGestiones $operaciones)
-    {
-        $operaciones->actualizar($gestion, $solicitud->validated());
-        return redirect()->route('gestiones.detalle', $gestion)->with('exito', 'Gestión actualizada.');
     }
 
     public function detalle(int $gestion)
@@ -88,27 +78,14 @@ class GestionesController extends Controller
             }
         }
         abort_if(!$registro, 404);
-        $adjuntos = collect();
-        $adjuntosAmbiguos = false;
-        if ($registro->fuente_original !== 'nueva') {
-            $cantidadOrigenes = DB::table('registro_identificadores_gestion')->where('id_original',$registro->id_original)->where('fuente_original','!=','nueva')->count();
-            $consulta = DB::table('archivos_gestion')->where('ID_Gestion',$registro->id_original)->where('Estatus',1);
-            $adjuntosAmbiguos = $cantidadOrigenes > 1 && $consulta->exists();
-            if (!$adjuntosAmbiguos) {
-                $adjuntos = $consulta->select('Archivo','Fecha')->get();
-            }
-        }
-        return view('gestiones.detalle',compact('registro','esArchivo','adjuntos','adjuntosAmbiguos'));
-    }
-
-    private function opcionesFormulario(): array
-    {
-        return [
-            'colonias' => DB::table('cat_colonia')->where('activo','1')->select('idcolonia','nombre')->orderBy('nombre')->get(),
-            'tipos' => DB::table('tiposgestion')->where('Activo',1)->where('Estatus',1)->select('ID_TipoGestion','TipoGestion')->orderBy('TipoGestion')->get(),
-            'areas' => DB::table('areasresponsables')->where('Activo',1)->where('Estatus',1)->select('ID_AreaResponsable','AreaResponsable')->orderBy('AreaResponsable')->get(),
-            'subdirecciones' => DB::table('subdirecciones')->where('Activo',1)->where('Estatus',1)->select('ID_Subdireccion','Subdireccion')->orderBy('Subdireccion')->get(),
-        ];
+        $adjuntos = DB::table('archivos_gestion')->where('ID_Gestion',$gestion)->where('Estatus',1)->select('Archivo','Fecha')->get();
+        $adjuntosAmbiguos = $registro->fuente_original !== 'nueva' && DB::table('archivos_gestion')
+            ->where('id_gestion_original',$registro->id_original)->where('estado_relacion','ambigua')->where('Estatus',1)->exists();
+        $domicilios = app(DomiciliosGestiones::class);
+        $ubicacion = $domicilios->consultar($registro->id_domicilio_gestion);
+        $solicitante = $domicilios->consultar($registro->id_domicilio_solicitante);
+        $seguimientos = DB::table('seguimientos_gestion')->where('ID_Gestion',$gestion)->orderBy('id_seguimiento')->get();
+        return view('gestiones.detalle',compact('registro','esArchivo','adjuntos','adjuntosAmbiguos','ubicacion','solicitante','seguimientos'));
     }
 
     public function cerrar(int $gestion, OperacionesGestiones $operaciones)
@@ -120,7 +97,7 @@ class GestionesController extends Controller
     public function seguimiento(Request $solicitud, int $gestion, OperacionesGestiones $operaciones)
     {
         $datos = $solicitud->validate(['seguimiento'=>['required','string','max:10000']]);
-        $operaciones->registrarSeguimiento($gestion, $datos['seguimiento']);
+        $operaciones->registrarSeguimiento($gestion, $datos['seguimiento'], (int) $solicitud->user()->getAuthIdentifier());
         return back()->with('exito','Seguimiento registrado.');
     }
 }

@@ -8,12 +8,6 @@ use RuntimeException;
 
 class OperacionesGestiones
 {
-    private const CAMPOS_EDITABLES = [
-        'Nombre', 'ApellidoP', 'ApellidoM', 'Calle', 'Exterior', 'Interior', 'ID_Colonia',
-        'ID_TipoGestion', 'ID_AreaResponsable', 'ID_Subdireccion', 'Celular', 'Correo',
-        'Descripcion', 'Urgencia', 'FechaGestion', 'FSUAC', 'FCESAC', 'Latitud', 'Longitud',
-    ];
-
     public function crear(array $datos, int $usuario): int
     {
         return DB::transaction(function () use ($datos, $usuario): int {
@@ -27,39 +21,28 @@ class OperacionesGestiones
             $datos['fuente_original'] = 'nueva';
             $datos['id_original'] = $id;
             $datos['fecha_referencia'] = $fecha;
-            $datos['codigo_postal'] = DB::table('cat_colonia')->where('idcolonia', $datos['ID_Colonia'])->value('codigo_postal');
+            $domicilios = app(DomiciliosGestiones::class);
+            $ubicacion = $domicilios->obtener($datos, 'gestion', $id);
+            if (!$ubicacion) { throw ValidationException::withMessages(['id_colonia_gestion'=>'Captura el domicilio de la gestión.']); }
+            $mismo = (bool) ($datos['domicilio_solicitante_mismo'] ?? false);
+            $solicitante = $mismo ? $ubicacion : $domicilios->obtener($datos, 'solicitante', $id);
+            if (!$solicitante) { throw ValidationException::withMessages(['id_colonia_solicitante'=>'Captura el domicilio del solicitante.']); }
+            foreach (['gestion','solicitante'] as $rol) {
+                foreach (['id_colonia','id_calle','calle_texto','codigo_postal','numero_exterior','numero_interior'] as $campo) {
+                    unset($datos[$campo.'_'.$rol]);
+                }
+            }
+            unset($datos['domicilio_solicitante_mismo']);
+            $datos['id_domicilio_gestion'] = $ubicacion;
+            $datos['id_domicilio_solicitante'] = $solicitante;
             $datos['Estatus'] = 1;
             $datos['Activo'] = 1;
-            DB::table('gestiones')->insert($datos);
             DB::table('registro_identificadores_gestion')->insert([
                 'ID_Gestion' => $id, 'fuente_original' => 'nueva', 'id_original' => $id,
             ]);
+            DB::table('gestiones')->insert($datos);
             DB::table('control_gestiones')->where('id', 1)->update(['ultimo_id' => $id]);
             return $id;
-        }, 3);
-    }
-
-    public function actualizar(int $id, array $datos): void
-    {
-        DB::transaction(function () use ($id, $datos): void {
-            $this->bloquearControl();
-            $referencia = DB::table('registro_identificadores_gestion')
-                ->where('ID_Gestion', $id)->lockForUpdate()->first();
-            abort_if(!$referencia, 404, 'La gestión no existe.');
-            abort_if($referencia->anio_archivo !== null, 409, 'El expediente archivado es de solo lectura.');
-
-            $gestion = DB::table('gestiones')->where('ID_Gestion', $id)->lockForUpdate()->first();
-            abort_if(!$gestion, 404, 'La gestión no está en operación.');
-            abort_if((int) $gestion->Estatus >= 3 || (int) $gestion->Activo === 0, 409, 'La gestión ya no se puede editar.');
-
-            $fecha = $datos['FechaGestion'];
-            $this->validarFechaOperativa($fecha);
-            $datos = array_intersect_key($datos, array_flip(self::CAMPOS_EDITABLES));
-            $datos['codigo_postal'] = DB::table('cat_colonia')
-                ->where('idcolonia', $datos['ID_Colonia'])->value('codigo_postal');
-            $datos['fecha_referencia'] = $fecha;
-
-            DB::table('gestiones')->where('ID_Gestion', $id)->update($datos);
         }, 3);
     }
 
@@ -74,19 +57,17 @@ class OperacionesGestiones
         }, 3);
     }
 
-    public function registrarSeguimiento(int $id, string $seguimiento): void
+    public function registrarSeguimiento(int $id, string $seguimiento, int $usuario): void
     {
-        DB::transaction(function () use ($id, $seguimiento): void {
+        DB::transaction(function () use ($id, $seguimiento, $usuario): void {
             $this->bloquearControl();
             $gestion = DB::table('gestiones')->where('ID_Gestion', $id)->lockForUpdate()->first();
             abort_if(!$gestion, 404, 'La gestión no está en operación.');
             abort_if((int) $gestion->Estatus >= 3 || (int) $gestion->Activo === 0, 409, 'La gestión no puede actualizarse.');
-            $texto = trim((string) $gestion->Seguimiento);
-            $nuevo = ($texto === '' ? '' : $texto."\n\n").now()->format('Y-m-d H:i').': '.$seguimiento;
-            if (strlen($nuevo) > 65535) {
-                throw ValidationException::withMessages(['seguimiento' => 'El seguimiento excede el espacio disponible.']);
-            }
-            DB::table('gestiones')->where('ID_Gestion', $id)->update(['Seguimiento' => $nuevo, 'Estatus' => 2]);
+            DB::table('seguimientos_gestion')->insert([
+                'ID_Gestion'=>$id,'texto'=>$seguimiento,'fecha'=>now(),'id_usuario'=>$usuario,'heredado'=>0,
+            ]);
+            DB::table('gestiones')->where('ID_Gestion', $id)->update(['Estatus' => 2]);
         }, 3);
     }
 

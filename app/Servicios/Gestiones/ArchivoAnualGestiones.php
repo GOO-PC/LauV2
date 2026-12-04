@@ -31,6 +31,24 @@ class ArchivoAnualGestiones
             }
             // MySQL realiza COMMIT implícito para DDL. Crear la tabla ANTES de iniciar la transacción.
             DB::statement("CREATE TABLE IF NOT EXISTS `{$tabla}` LIKE `gestiones`");
+            // CREATE TABLE LIKE copia índices pero no claves foráneas. Recrearlas sin alterar la tabla operativa.
+            $relaciones = [
+                'id_domicilio_solicitante'=>['domicilios','id_domicilio','solicitante'],
+                'id_domicilio_gestion'=>['domicilios','id_domicilio','gestion'],
+                'ID_Gestion'=>['registro_identificadores_gestion','ID_Gestion','folio'],
+                'ID_TipoGestion'=>['tiposgestion','ID_TipoGestion','tipo'],
+                'ID_AreaResponsable'=>['areasresponsables','ID_AreaResponsable','area'],
+                'ID_Subdireccion'=>['subdirecciones','ID_Subdireccion','subdireccion'],
+                'ID_Origen'=>['origen','ID_Origen','origen'],
+            ];
+            foreach ($relaciones as $campo=>[$destino,$llave,$sufijo]) {
+                $existe = DB::table('information_schema.KEY_COLUMN_USAGE')->where('TABLE_SCHEMA',$conexion->getDatabaseName())
+                    ->where('TABLE_NAME',$tabla)->where('COLUMN_NAME',$campo)->where('REFERENCED_TABLE_NAME',$destino)
+                    ->where('REFERENCED_COLUMN_NAME',$llave)->exists();
+                if (!$existe) {
+                    DB::statement("ALTER TABLE `{$tabla}` ADD CONSTRAINT `fk_{$tabla}_{$sufijo}` FOREIGN KEY (`{$campo}`) REFERENCES `{$destino}` (`{$llave}`)");
+                }
+            }
             $columnas = Schema::getColumnListing('gestiones');
             if (Schema::getColumns($tabla) !== Schema::getColumns('gestiones')) {
                 // Las estructuras deben ser iguales; ante una modificación manual se detiene el archivo.

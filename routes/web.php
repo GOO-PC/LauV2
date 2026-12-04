@@ -18,8 +18,6 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/gestiones',[GestionesController::class,'indice'])->name('gestiones.indice');
         Route::get('/gestiones/nueva',[GestionesController::class,'nueva'])->name('gestiones.nueva');
         Route::post('/gestiones',[GestionesController::class,'guardar'])->name('gestiones.guardar');
-        Route::get('/gestiones/{gestion}/editar',[GestionesController::class,'editar'])->whereNumber('gestion')->name('gestiones.editar');
-        Route::put('/gestiones/{gestion}',[GestionesController::class,'actualizar'])->whereNumber('gestion')->name('gestiones.actualizar');
         Route::get('/gestiones/archivos',[ArchivoGestionesController::class,'indice'])->name('gestiones.archivos');
         Route::post('/gestiones/archivos/{anio}',[ArchivoGestionesController::class,'archivar'])->whereNumber('anio')->name('gestiones.archivar');
         Route::get('/gestiones/{gestion}',[GestionesController::class,'detalle'])->whereNumber('gestion')->name('gestiones.detalle');

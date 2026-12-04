@@ -1,0 +1,30 @@
+Archivos del parche V2. Copiar a la raíz de Laravel, conservando rutas.
+
+REEMPLAZAR  .env.example
+REEMPLAZAR  README.md
+REEMPLAZAR  app/Http/Controllers/GestionesController.php
+REEMPLAZAR  app/Http/Requests/GuardarGestion.php
+AGREGAR  app/Models/Circunscripciones/Calle.php
+REEMPLAZAR  app/Models/Circunscripciones/Colonia.php
+AGREGAR  app/Models/Circunscripciones/Domicilio.php
+REEMPLAZAR  app/Models/Circunscripciones/Gestion.php
+REEMPLAZAR  app/Servicios/Gestiones/ArchivoAnualGestiones.php
+AGREGAR  app/Servicios/Gestiones/DomiciliosGestiones.php
+REEMPLAZAR  app/Servicios/Gestiones/OperacionesGestiones.php
+REEMPLAZAR  app/Servicios/Gestiones/PrepararBaseGestiones.php
+REEMPLAZAR  config/laura.php
+REEMPLAZAR  database/esquemas/catalogos_gestiones.php
+AGREGAR  database/esquemas/estructura_v2.sql
+REEMPLAZAR  database/esquemas/gestiones.sql
+AGREGAR  database/migrations/2026_12_03_000002_verificar_esquema_normalizado_v2.php
+REEMPLAZAR  documentacion/ARQUITECTURA.md
+REEMPLAZAR  documentacion/MIGRACION.md
+REEMPLAZAR  documentacion/PRUEBAS.md
+REEMPLAZAR  resources/views/gestiones/detalle.blade.php
+REEMPLAZAR  resources/views/gestiones/nueva.blade.php
+AGREGAR  resources/views/gestiones/partes/domicilio.blade.php
+REEMPLAZAR  resources/views/layouts/app.blade.php
+REEMPLAZAR  routes/console.php
+REEMPLAZAR  scripts/extraer_respaldo_gestiones.py
+REEMPLAZAR  tests/Feature/ArchivoAnualMysqlTest.php
+AGREGAR  documentacion/ARCHIVOS_V2.txt

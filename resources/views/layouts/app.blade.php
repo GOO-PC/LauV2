@@ -3,7 +3,7 @@
 <head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="csrf-token" content="{{ csrf_token() }}">
- <title>@yield('title','Laura') · Participación Ciudadana</title>
+ <title>@yield('title','Laura') · {{ config('app.name') }}</title>
  <link rel="stylesheet" href="{{ asset('laura/css/bootstrap.min.css') }}">
  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
  <link href="{{ asset('laura/css/laura-modern.css') }}?v=2" rel="stylesheet">
@@ -14,15 +14,15 @@
  @auth
  <aside class="app-sidebar" id="app-sidebar" aria-label="Navegación principal">
   <button class="sidebar-close" type="button" aria-label="Cerrar menú lateral" data-sidebar-close>&times;</button>
-  <div class="brand"><span class="brand-mark">L</span><div>Participación Ciudadana<small>Sistema Laura</small></div></div>
+  <div class="brand"><span class="brand-mark">L</span><div>{{ config('app.name') }}<small>Sistema de gestiones</small></div></div>
   <div class="side-label">GESTIONES</div>
   <a class="side-link {{ request()->routeIs('home')?'active':'' }}" href="{{ route('home') }}"><i class="bi bi-speedometer2"></i> Panel de gestiones</a>
-  <a class="side-link {{ request()->routeIs('gestiones.indice','gestiones.detalle','gestiones.editar')?'active':'' }}" href="{{ route('gestiones.indice') }}"><i class="bi bi-list-check"></i> Todas las gestiones</a>
+  <a class="side-link {{ request()->routeIs('gestiones.indice','gestiones.detalle')?'active':'' }}" href="{{ route('gestiones.indice') }}"><i class="bi bi-list-check"></i> Todas las gestiones</a>
   <a class="side-link {{ request()->routeIs('gestiones.nueva')?'active':'' }}" href="{{ route('gestiones.nueva') }}"><i class="bi bi-plus-circle"></i> Nueva gestión</a>
   @if(auth()->user()->administraCatalogos('circunscripciones'))
   <a class="side-link {{ request()->routeIs('gestiones.archivos')?'active':'' }}" href="{{ route('gestiones.archivos') }}"><i class="bi bi-archive"></i> Archivo anual</a>
   <div class="side-label">CATÁLOGOS</div>
-  @foreach(['colonias'=>'Colonias','tipos-gestion'=>'Tipos de gestión','areas-responsables'=>'Áreas responsables','subdirecciones'=>'Subdirecciones'] as $clave=>$nombre)
+  @foreach(['colonias'=>'Colonias','calles'=>'Calles','codigos-postales'=>'Códigos postales','secciones'=>'Secciones','tipos-gestion'=>'Tipos de gestión','areas-responsables'=>'Áreas responsables','subdirecciones'=>'Subdirecciones'] as $clave=>$nombre)
   <a class="side-link {{ request()->route('recurso')===$clave?'active':'' }}" href="{{ route('catalogos.indice',$clave) }}"><i class="bi bi-card-list"></i> {{ $nombre }}</a>
   @endforeach
   @endif

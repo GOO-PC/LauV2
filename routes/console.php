@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 Artisan::command('gestiones:verificar', function (): int {
+    app(\App\Servicios\Gestiones\PrepararBaseGestiones::class)->verificarCompatibilidad();
     $control = DB::table('control_gestiones')->where('id',1)->first();
     if (!$control?->importacion_completa) {
         $this->error('La unificación no está completa.');
@@ -30,6 +31,10 @@ Artisan::command('gestiones:verificar', function (): int {
         $sinReferencia = DB::table($tabla)->whereNotIn('ID_Gestion',(clone $referencias)->select('ID_Gestion'))->count();
         $this->line("{$tabla}: {$cantidad} registros, {$faltan} faltantes, {$sinReferencia} sin referencia.");
         $problemas += $faltan + $sinReferencia;
+        foreach (['id_domicilio_gestion','id_domicilio_solicitante'] as $campo) {
+            $sinDomicilio = DB::table($tabla.' as g')->leftJoin('domicilios as d','g.'.$campo,'=','d.id_domicilio')->whereNotNull('g.'.$campo)->whereNull('d.id_domicilio')->count();
+            if ($sinDomicilio) { $problemas += $sinDomicilio; $this->error("{$tabla}: {$sinDomicilio} referencias de domicilio inexistentes."); }
+        }
         if ($anio !== '') {
             $esperados = (int) DB::table('archivos_anuales_gestiones')->where('anio',$anio)->value('cantidad');
             if ($cantidad !== $esperados) {$problemas++; $this->error('No coincide el conteo del archivo anual.');}
@@ -40,7 +45,7 @@ Artisan::command('gestiones:verificar', function (): int {
     $this->info("Total: {$total}; folios registrados: {$mapeados}; último folio reservado: {$control->ultimo_id}.");
     $this->line('Equivalencias de ID por colisiones: '.DB::table('registro_identificadores_gestion')->whereColumn('ID_Gestion','!=','id_original')->count());
     $this->line('Gestiones operativas sin fecha de referencia: '.DB::table('gestiones')->whereNull('fecha_referencia')->count());
-    $this->line('Referencias de adjuntos ambiguas: '.DB::table('archivos_gestion')->whereIn('ID_Gestion',DB::table('registro_identificadores_gestion')->where('fuente_original','!=','nueva')->select('id_original')->groupBy('id_original')->havingRaw('COUNT(*) > 1'))->count());
+    $this->line('Referencias de adjuntos ambiguas: '.DB::table('archivos_gestion')->where('estado_relacion','ambigua')->count());
     if ($total !== $mapeados || $maximo > (int) $control->ultimo_id || $problemas) {
         $this->error('Se encontraron inconsistencias. No archive hasta revisarlas.');
         return 1;

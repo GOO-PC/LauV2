@@ -1,98 +1,54 @@
-# Laura · Gestiones · Laravel 13
+# Laura · Gestiones · Laravel 13 V2 — esquema normalizado
 
-Versión enfocada exclusivamente en el módulo de gestiones. Parte del proyecto completo `Laura_Laravel13.zip` y conserva la compatibilidad de datos con `Laura(1).zip`.
+Este parche se aplica sobre **Laura_Gestiones_Laravel13.zip**, la versión enfocada en gestiones entregada anteriormente; no sobre el port original de octubre. Incluye solamente archivos nuevos o corregidos. No requiere eliminar archivos: los recursos de esquema V1 que no deben volver a utilizarse se sustituyen por avisos de obsolescencia.
 
-## Alcance
+## Instalación segura
 
-- Panel, listado paginado, captura, consulta, edición de expedientes, seguimiento y cierre de gestiones. El pin geográfico se selecciona en el mapa al registrar o editar y se consulta junto al expediente y su seguimiento.
-- Una única tabla física operativa: `gestiones`. Se integran los registros históricos y el flujo normal; no se utiliza una vista UNION para operar.
-- Archivos anuales `gestiones2024`, `gestiones2025`, etc., consultables en modo de solo lectura desde el mismo listado.
-- Administración del archivo anual restringida a usuarios con acceso a circunscripciones y cargo superior a 3, siguiendo el permiso de catálogos del proyecto anterior.
-- Catálogos necesarios para gestiones; los módulos aplazados y Oficios no tienen menú, rutas, vistas ni controladores operativos en esta versión. Sus tablas existentes no se eliminan de un servidor anterior.
-- Se conservan convenciones técnicas de Laravel (`routes`, `config`, `app`, `vendor`, métodos de framework) y los nombres de columnas heredadas para no perder compatibilidad; los componentes de negocio nuevos, textos y documentación están en español.
+1. Detenga Laravel durante el cambio (por ejemplo, `php artisan down` en la aplicación anterior). Respalde el código, `.env`, bases, y archivos adjuntos. Si existen nuevas gestiones posteriores al respaldo del 03/12/2026, no cambie a esta base sin migrarlas también.
+2. Descomprima el ZIP del parche **en la raíz del proyecto Laravel V1** (donde están `artisan`, `app`, `database`, `resources`), acepte reemplazar archivos. No copie una carpeta contenedora adicional. No sobrescriba `.env`; se actualiza manualmente. No ejecute aún `migrate` ni `db:seed`.
+3. Descomprima `Laura_V2_Base_Datos.zip` en una carpeta privada. Cree la estructura nueva e importe los datos con un usuario MySQL que tenga permisos adecuados. Los SQL incluyen `USE laura_gestiones_v2`; no deben ejecutarse con `--force` ni en modo de ignorar errores. Ejemplo desde **CMD de Windows** o shell Linux, situado en el directorio de los SQL:
 
-## Requisitos
-
-PHP 8.4.1 o posterior compatible con el `composer.lock` entregado, Composer 2, MySQL 8 (recomendado 8.4, versión del respaldo), extensiones PHP `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `dom`, `xml`, `xmlwriter`, `ctype`, `tokenizer`, `curl` y las restantes requeridas por Composer. Python 3 es opcional para filtrar el ZIP de respaldo. El frontend de Laura usa los recursos Bootstrap ya incluidos; Node no es necesario para iniciar estas pantallas.
-
-**No instalar sobre la base de producción en el primer intento.** Detener el sistema antiguo durante una migración real. Hacer y comprobar un respaldo completo de las dos bases, archivos adjuntos y configuración del sistema anterior. No ejecutar `migrate:fresh`, `db:wipe`, `migrate:rollback` ni importar un dump sobre una base ya unificada.
-
-## Instalación con los datos del respaldo suministrado
-
-1. Descomprimir este proyecto en una carpeta nueva. Conservar el ZIP original `Laura_Laravel13.zip` fuera del directorio público.
-2. Desde PowerShell, en la carpeta del proyecto, extraer exclusivamente los datos requeridos (los archivos SQL resultantes contienen información personal; mantenerlos en un lugar privado):
-
-   ```powershell
-   python .\scripts\extraer_respaldo_gestiones.py "C:\ruta\Laura_Laravel13.zip" --salida "C:\respaldos\laura_filtrado"
+   ```cmd
+   mysql --default-character-set=utf8mb4 -u root -p < Laura_V2_Estructura.sql
+   mysql --default-character-set=utf8mb4 --max-allowed-packet=64M -u root -p < Laura_V2_Migracion.sql
+   mysql --default-character-set=utf8mb4 -u root -p < Laura_V2_Verificar.sql
    ```
 
-3. Crear dos bases nuevas y una cuenta de aplicación con permisos solo sobre ellas. Ejemplo de bases de prueba (ejecutar desde un cliente MySQL con permisos de administración):
+   MySQL 8.0.16+ (preferiblemente 8.4). La migración requiere una base V2 vacía. Si un proceso falla, no continúe: cierre la conexión (revierte la transacción no confirmada) y revise el error. No reimporte sobre una base V2 con datos. El SQL de estructura crea también `laura_usuarios` si no existe, sin poblarla ni modificar tablas existentes. La información de usuarios no está en `Laura0312V1.sql`; conserve la base de usuarios válida del sistema anterior o migre ese respaldo por separado. No cree usuarios de sustitución con IDs arbitrarios que puedan coincidir con usuarios históricos.
+4. Actualice el `.env` existente, conservando `APP_KEY`, credenciales y demás parámetros propios:
 
-   ```sql
-   CREATE DATABASE laura_gestiones CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish_ci;
-   CREATE DATABASE laura_usuarios CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish_ci;
+   ```dotenv
+   DB_CONNECTION=mysql
+   DB_DATABASE=laura_gestiones_v2
+   LAURA_DB_USUARIOS=laura_usuarios
+   APP_TIMEZONE=America/Mexico_City
    ```
 
-   Restaurar los dos archivos filtrados **solo en bases vacías**. Desde un cliente de consola MySQL (las rutas de Windows para `SOURCE` deben usar `/`):
+   Si el sistema ya tiene una base de usuarios con otro nombre, conserve ese nombre real en `LAURA_DB_USUARIOS`. El usuario MySQL de la app necesita permisos de lectura/escritura, CREATE/ALTER/REFERENCES para el archivo anual y las migraciones, y acceso a la base de usuarios. No utilice root en Laravel. Compruebe permisos y que la conexión apunta a V2 antes de seguir. Si ejecuta el servidor en Linux, respete los nombres de tablas en minúsculas.
+5. Desde la raíz de Laravel:
 
-   ```sql
-   USE laura_gestiones;
-   SOURCE C:/respaldos/laura_filtrado/gestiones_origen.sql
-   USE laura_usuarios;
-   SOURCE C:/respaldos/laura_filtrado/usuarios_origen.sql
-   ```
-
-   Si se desea una instalación sin datos, omitir la restauración: las migraciones crean las estructuras de usuarios y catálogos, pero será necesario poblar los catálogos antes de capturar.
-
-4. Configurar el proyecto:
-
-   ```powershell
-   Copy-Item .env.example .env
+   ```bash
    composer install
-   php artisan key:generate
-   ```
-
-   Editar `.env` y especificar `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `LAURA_DB_USUARIOS`. Las dos bases utilizan la misma conexión de servidor y cuenta configurada. La aplicación debe tener permisos de lectura/escritura y, para migrar y archivar, CREATE/ALTER/DROP sobre las bases requeridas (el archivado usa CREATE TABLE LIKE; la migración inicial renombra tablas). No utilizar el usuario root desde la aplicación.
-
-5. Ejecutar, después de verificar que `.env` apunta a las bases de prueba correctas:
-
-   ```powershell
    php artisan optimize:clear
    php artisan migrate
    php artisan gestiones:verificar
    php artisan route:list
+   php artisan up
    ```
 
-   Si se necesita un usuario administrador, definir `LAURA_ADMIN_EMAIL` y `LAURA_ADMIN_PASSWORD` con valores propios antes de ejecutar `php artisan db:seed`. No hay contraseña fija en esta entrega; si el correo ya existe, el seeder conserva la contraseña y actualiza sus permisos.
+   En producción `php artisan migrate --force` solo después de validar el entorno y las copias. `migrate` prepara las tablas técnicas de Laravel y verifica/crea el esquema V2 sin volver a importar datos; el contador se habilita únicamente por el SQL de datos. No ejecutar `migrate:fresh`, `db:wipe`, el antiguo extractor ni la migración V1 de datos. Si usaba `SESSION_DRIVER=database`, se crearán las tablas correspondientes mediante las migraciones técnicas, pero no se importan sesiones anteriores.
+6. Pruebe acceso, captura, consulta, seguimiento y cierre con una copia de prueba antes de liberar producción. Compruebe 1,201 expedientes y siguiente folio 1205 inmediatamente después de migrar. El respaldo tiene datos de carácter personal: mantenga SQL y respaldos fuera de `public/`, con acceso restringido y HTTPS en producción.
 
-6. Iniciar la aplicación:
+## Qué cambia
 
-   ```powershell
-   php artisan serve --host=127.0.0.1 --port=8000
-   ```
+- Catálogos geográficos únicos `calles`, `colonias`, `codigos_postales`; eliminados como tablas operativas `cat_calle`, `cat_colonia`, `codigospostales` y `lugar`.
+- Relaciones únicas `calles_colonias`, `colonias_codigos_postales`, `colonias_circunscripciones` y claves foráneas. `secciones` restaurada.
+- Domicilios compartidos únicamente si se puede establecer la identidad por calle, colonia, CP, número exterior/interior; los incompletos tienen identidad individual. `predios` y `registros_lugar` guardan datos especializados distintos sin repetir campos operativos de dirección. Se preservan todos los registros de origen, incluso los ambiguos.
+- `gestiones` enlaza dos domicilios; el usuario indica si son el mismo. En las gestiones antiguas del flujo normal solo había un domicilio: se registra como lugar de la gestión y el del solicitante queda sin dato. Calle libre cuando no exista relación válida, sin crear automáticamente una entrada duplicada en el catálogo.
+- `seguimientos_gestion` contiene el texto heredado sin intentar dividirlo artificialmente, y los nuevos seguimientos con fecha y usuario. `archivos_gestion` usa folio global cuando es inequívoco y conserva las referencias ambiguas por separado.
+- Las tablas anuales se crean a partir de `gestiones` cuando se habilita el año, con iguales columnas y claves foráneas recreadas. Los domicilios, seguimientos, referencias de adjuntos y folios globales permanecen compartidos. 2025 queda protegida hasta 01/01/2027. Los expedientes archivados quedan de solo lectura incluso si estaban abiertos.
+- Nombres nuevos y documentación en español; nombres de columnas administrativas históricas conservados donde sostienen el contrato del código anterior. No se agregan módulos de Bitácoras, Minutas, Simpatizantes, Presupuestos ni Oficios.
 
-   Abrir `http://127.0.0.1:8000`. En producción apuntar el servidor web exclusivamente a `public/`, usar HTTPS, `APP_DEBUG=false` y revisar los permisos y la seguridad de los datos personales.
+## Límites y revisión
 
-## Si se actualiza el port previo
-
-Usar una copia de sus bases actuales, con las tres tablas fuente y los catálogos reales. No restaurar el respaldo viejo encima de registros posteriores. Copiar únicamente los valores necesarios del `.env` anterior (no duplicar las credenciales en el repositorio). La migración nueva se aplica aunque las tres migraciones de octubre ya estén registradas: sus nombres se conservaron como marcadores de compatibilidad. Si MySQL/Linux tiene dos variantes por mayúsculas de la misma tabla, se detiene para revisión; no mezcla ni elimina tablas automáticamente. El código anterior debe permanecer detenido, porque sus escrituras en las tablas antiguas ya no se sincronizan.
-
-## Archivo anual
-
-En el menú **Archivo anual** se muestran los años disponibles, sus cantidades y su fecha de habilitación. El administrador verifica un respaldo, marca la confirmación y presiona **Archivar [año]**. No hay cron que ejecute esta acción automáticamente.
-
-| Fecha del sistema | Años protegidos de archivado | Año que se habilita |
-| --- | --- | --- |
-| 2026 | 2025 y 2026 | 2024 |
-| 1 de enero de 2027 | 2026 y 2027 | 2025 |
-| 1 de enero de 2028 | 2027 y 2028 | 2026 |
-
-La migración inicial archiva automáticamente 2024 y años anteriores si ya existen registros elegibles. No crea tablas anuales vacías. Los demás años se archivan manualmente. Las gestiones abiertas también se archivan si el administrador lo confirma; quedan de solo lectura. Las gestiones sin fecha válida permanecen en operación para revisión. Los folios nunca se reinician.
-
-## Documentación adicional
-
-- [Arquitectura y flujo del sistema](documentacion/ARQUITECTURA.md)
-- [Migración, datos y conciliación](documentacion/MIGRACION.md)
-- [Pruebas y verificación](documentacion/PRUEBAS.md)
-
-**Estado de entrega:** código preparado y sintaxis PHP verificada. Se verificó la extracción del respaldo y la política de años en PHP. No se ejecutó una migración completa en MySQL en el entorno de generación (faltan MySQL y extensiones PHP); realizar las pruebas incluidas antes de una puesta en producción. No incluye dependencias instaladas, `.env`, contraseñas, registros de usuarios ni dumps con datos personales. La carga y descarga física de adjuntos y la edición integral de todos los formularios antiguos no están migradas en esta entrega.
+No se ha ejecutado MySQL ni PHPUnit en el entorno de preparación. Se realizó comprobación de sintaxis PHP de los archivos corregidos, y carga relacional adaptada a SQLite del contenido exacto de los INSERT con comprobaciones de PK/UNIQUE/FK, longitudes, JSON y conteos; no sustituye MySQL. Las reglas semánticas geográficas son inferencias respaldadas por el propio dump, no certificación cartográfica externa. Los registros sin evidencia no se vinculan automáticamente. Los adjuntos físicos y la migración de usuarios quedan pendientes. Consulte `documentacion/MIGRACION.md` y `documentacion/PRUEBAS.md`.

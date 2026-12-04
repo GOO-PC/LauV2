@@ -13,9 +13,14 @@ class Gestion extends Model
     public $timestamps = false;
     protected $guarded = ['*'];
 
-    public function colonia()
+    public function domicilioGestion()
     {
-        return $this->belongsTo(Colonia::class,'ID_Colonia','idcolonia');
+        return $this->belongsTo(Domicilio::class, 'id_domicilio_gestion', 'id_domicilio');
+    }
+
+    public function domicilioSolicitante()
+    {
+        return $this->belongsTo(Domicilio::class, 'id_domicilio_solicitante', 'id_domicilio');
     }
 
     public function tipoGestion()

@@ -1,47 +1,32 @@
-# Pruebas
+# Pruebas V2
 
-## Verificaciones realizadas en la preparación de esta entrega
+## Verificado durante la preparación
 
-- Se descomprimieron y examinaron los dos proyectos originales.
-- Se inspeccionaron las definiciones SQL y los registros de las tres tablas de gestiones, y se cuantificaron las colisiones y referencias a adjuntos.
-- Se ejecutó `php -l` sobre 61 archivos PHP, incluidas las vistas PHP/Blade (esta comprobación no sustituye la compilación de Blade). Sin errores de sintaxis PHP.
-- Se ejecutaron 7 comprobaciones independientes de la política de archivo (años 2024–2028 y nombre de tabla). Todas correctas.
-- Se ejecutó la extracción selectiva del ZIP original: 19 tablas de gestiones y catálogos y 3 tablas de autenticación. Se verificaron los nombres de tablas y el cierre de sesión del dump.
-- No se ejecutó PHPUnit ni MySQL: el intérprete de este entorno no dispone de pdo_mysql, pdo_sqlite, mbstring, DOM o XMLWriter, y no se dispone de servidor MySQL. No se certifica funcionamiento en producción ni se afirma una migración de datos realizada.
+- Revisión de las definiciones del dump `Laura0312V1.sql`, de los controladores PHP anteriores y del proyecto Laravel 13 V1.
+- Comprobación sintáctica con `php -l` en cada archivo PHP nuevo o modificado (excluye compilación Blade).
+- Carga de los INSERT exactos generados en un esquema equivalente adaptado a SQLite, con PK, UNIQUE, FK, longitudes, no nulos y JSON. 28 tablas, 906,623 filas, `PRAGMA foreign_key_check` sin infracciones. Se corrigió `Subdireccion` a VARCHAR(255) porque V1 era VARCHAR(50) y el nuevo respaldo tenía VARCHAR(85). Conteo de gestiones por año: 983 y 218. Máximo ID 1204, 107 remapeos. 48 referencias de adjuntos confirmadas, 35 ambiguas. No es una ejecución MySQL ni una prueba de collation o tipos temporales de MySQL.
+- No hay servidor MySQL, PDO MySQL ni dependencias de Laravel instaladas en el entorno de generación. Por ello no se ha ejecutado PHPUnit, Blade, la aplicación web o la carga SQL real. Las pruebas siguientes son necesarias antes de producción.
 
-## Ejecutar pruebas de Laravel localmente
+## Prueba de integración Laravel/MySQL
 
-```powershell
-composer install
-php artisan test
-```
-
-Las pruebas unitarias incluyen la política anual y los permisos heredados. La prueba de MySQL se omite de forma predeterminada. Las pruebas de seeder existentes requieren SQLite en memoria (`pdo_sqlite`), no alteran la base configurada para producción.
-
-### Prueba de integración MySQL optativa
-
-Crear dos bases **vacías**, de uso exclusivamente temporal, con sufijo `_pruebas`, por ejemplo `laura_gestiones_pruebas` y `laura_usuarios_pruebas`. Usar credenciales de prueba con permisos sobre ambas. Desde PowerShell (ajustar los valores):
+Crear dos bases vacías de uso temporal con nombres terminados en `_pruebas` y configurar conexión para ambas. Ejemplo PowerShell:
 
 ```powershell
 $env:LAURA_PRUEBAS_MYSQL = '1'
 $env:DB_CONNECTION = 'mysql'
 $env:DB_DATABASE = 'laura_gestiones_pruebas'
 $env:LAURA_DB_USUARIOS = 'laura_usuarios_pruebas'
-$env:DB_HOST = '127.0.0.1'
-$env:DB_PORT = '3306'
-$env:DB_USERNAME = 'usuario_pruebas'
-$env:DB_PASSWORD = 'contraseña_de_pruebas'
+php artisan optimize:clear
 php artisan test --filter=ArchivoAnualMysqlTest
 ```
 
-Esta prueba construye tablas de origen con registros sintéticos, valida la conservación de folios, el remapeo, la protección del año 2025 durante 2026, el archivado al cambiar a 2027, la igualdad de campos de origen/destino, la idempotencia y el folio siguiente. No usa información real. No borra automáticamente las bases: deben estar vacías para repetirla. Cerrar la sesión de PowerShell o limpiar las variables de entorno antes de usar el sistema habitual.
+Usar credenciales válidas sobre las bases de prueba. La prueba se omite si no está habilitada explícitamente; no utiliza datos reales. Crea dos gestiones con el mismo domicilio y verifica que lo comparten, registra un seguimiento, protege el periodo 2025 hasta 2027, comprueba igualdad de filas después de archivo, continuidad del folio y conservación de seguimientos. No borra las tablas al finalizar; crear bases vacías para repetir. Limpiar variables de entorno antes de volver al sistema habitual.
 
-## Lista de aceptación con copia del respaldo real
+## Aceptación con el respaldo real
 
-1. Instalar en una base separada siguiendo el README y comprobar que `php artisan gestiones:verificar` concluye correctamente.
-2. Verificar que no aparecen los módulos aplazados; entrar con un administrador y un usuario ordinario. Confirmar que el usuario ordinario no puede acceder a la ruta administrativa de archivo.
-3. Consultar la tabla operativa y cotejar sus 1,196 registros con el respaldo suministrado (o las cantidades reales si se usa una base más reciente). Revisar expedientes y folios de las dos fuentes, y adjuntos ambiguos.
-4. Capturar una gestión de prueba con todos los campos requeridos. Verificar que su ID es mayor que todos los folios previos. Registrar un seguimiento y cerrar la gestión.
-5. Validar que en diciembre de 2026 no está habilitado el botón de 2025 y que el POST directo también se rechaza. Usar la prueba sintética de fechas; no cambiar el reloj de producción.
-6. En un entorno de pruebas con fecha 2027, archivar 2025: comparar los datos de la tabla antes y después, la cantidad movida, el listado de 2026/2027 y el contador global. Comprobar que las consultas de 2025 y el detalle por folio siguen disponibles y que no permiten modificar expedientes archivados.
-7. Antes de liberar producción, resolver los documentos físicos, revisar el acceso de los usuarios, los datos personales y la recuperación desde respaldo.
+1. Cargar SQL de estructura/datos/verificación en una instancia nueva MySQL 8.0.16+. Revisar todos los conteos y los estados de las relaciones geográficas.
+2. `php artisan migrate`, `php artisan gestiones:verificar`, `php artisan route:list`. Confirmar inicio de sesión con usuarios reales y permisos.
+3. Comparar expedientes de ambas fuentes con el respaldo, especialmente `Gestionesdos` y los casos sin área/subdirección. Revisar 35 adjuntos ambiguos y relaciones pendientes.
+4. Capturar con domicilio igual y distinto, probar calle libre, bloquear calle/CP que no pertenezcan a colonia, agregar seguimiento, cerrar. Comprobar que 1205 es el primer folio nuevo. La base de prueba cambia al capturar.
+5. Ejecutar prueba sintética de archivado anual; no modificar reloj de producción. Validar que en 2027 las gestiones 2025 pasan a `gestiones2025` con los mismos folios y que los seguimientos siguen consultables.
+6. Comprobar recuperación de respaldos, permisos y archivos físicos antes de liberar producción.

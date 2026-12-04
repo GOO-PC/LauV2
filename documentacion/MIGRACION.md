@@ -1,48 +1,36 @@
-# Migración y conciliación de datos
+# Migración de datos · 03 de diciembre de 2026
 
-## Evidencia del respaldo incluido en el ZIP original
+Los archivos `Laura_V2_Estructura.sql`, `Laura_V2_Migracion.sql`, `Laura_V2_Verificar.sql` se entregan por separado en el paquete de base de datos. No se necesita restaurar el dump original. Se exige una base nueva y vacía. El SQL de datos guarda cada lote dentro de una transacción, comprueba todas las tablas vacías y los conteos al finalizar, y mantiene las claves foráneas habilitadas. Use el cliente MySQL en modo batch, sin `--force`.
 
-El análisis local de las sentencias INSERT del dump entregado, sin conectarse a una base de datos, obtuvo:
+## Reglas de equivalencia y decisiones
 
-| Fuente | Registros | Observaciones |
-| --- | ---: | --- |
-| `gestiones` | 1,091 | Folios entre 2 y 1,097; 878 registros de 2025 y 213 de 2026. |
-| `gestionesdos` | 105 | Folios entre 1 y 109; 105 registros de 2025; el dump no tiene la columna FechaGestion. |
-| `gestiones_historico2024` | 0 | Tabla histórica vacía en esta exportación. |
-| **Total** | **1,196** | 983 de 2025 y 213 de 2026 según FechaCreate. |
+- `Gestiones.idcolonia/idcalle` y sus variantes `_lugar` pertenecen al catálogo `cat_*`, confirmado por `getGestiones.php` y `VerGestion.php` originales.
+- `Gestionesdos.ID_Colonia` corresponde a `Colonias.ID_Colonia`, confirmado por `getGestiones.php` y `VerGestionNormal.php`. La validación V1 contra `cat_colonia` era incorrecta. Los 110 expedientes normales conservan su único domicilio; no se inventa un segundo.
+- `Predios` usa dominios `Calles`, `Colonias`, `CodigosPostales` y `Secciones`. Se guardan los IDs originales en JSON. No se confunde un ID de `cat_calle` con uno de `Calles`.
+- `cat_calle.NO_COLONIA` se trata como `cat_colonia.clave`, no como PK, cuando la equivalencia por clave es única. Los casos ambiguos se registran.
+- Para catálogos locales de Miguel Hidalgo, `pertenece_alcaldia=1` es indicador booleano, **no** ID de alcaldía (Miguel Hidalgo tiene ID 11; el ID 1 corresponde a Álvaro Obregón). Se unifican nombres locales exactos tras normalizar mayúsculas, espacios y acentos vocálicos, conservando Ñ. No se homologa por parecido difuso; nombres iguales fuera de ubicación conocida se mantienen separados. Etiquetas vacías o UNDEFINED no se agregan como entidades válidas. Los códigos postales válidos se almacenan con cinco dígitos. Las tablas intermedias tienen clave primaria compuesta.
+- `lugar` carece de relaciones declaradas. Se observó que la pareja de PK de calle/colonia concuerda 255,110 veces con el vínculo original de clave de colonia; interpretar ambos valores como claves concuerda solo 11,356 veces. El CP coincide con el PK de colonia 56,719 veces frente a 856 como clave. Se usa el dominio PK, pero la relación de cada fila solo se confirma si se corrobora mediante pares de catálogos/predios o clave local, sin conflicto explícito de CP. Si solo concuerda CP, se puede resolver colonia; si no hay evidencia, se deja NULL y se conserva el código original. Esta corroboración es interna al respaldo, no validación externa. Las esquinas se enlazan solo si existe relación con la colonia. `registros_lugar.estado_relacion` distingue `confirmada`, `parcial`, `pendiente`.
+- Se comparte un domicilio solo si calle y colonia están vinculadas, el número exterior comienza con dígito y la combinación exacta de identificadores, CP, exterior e interior coincide; una dirección sin datos suficientes o libre conserva identidad individual. No se fusionan los registros especializados `predios` y `registros_lugar`; ambos apuntan a un domicilio y guardan datos propios. `S/N` no identifica una vivienda única.
+- `gestiones` conserva el ID global asignado en V1: 107 colisiones se remapearon por encima de 1097, máximo final 1204. Se conservan fuente e ID original. `Alcaldia` y campos de domicilio antiguos se mantienen como JSON de auditoría en el expediente, no como columnas duplicadas. Los campos de dirección/ubicación escritos manualmente y coordenadas se mantienen como información histórica. Dos gestiones tenían área/subdirección 0: se migran como NULL y se conserva el 0 en incidencias, sin asignación inventada.
+- `seguimientos_gestion`: una fila por cada seguimiento no nulo (incluye vacíos originales), fecha heredada NULL porque no se puede dividir confiablemente. Los nuevos llevan fecha y usuario.
+- 83 referencias de adjuntos: 48 con origen unívoco, 35 ambiguas por colisión. Se registra el ID antiguo y se asigna el global solo si existe un único candidato. Los archivos físicos y los usuarios deben migrarse aparte. `Gestiones_Historico2024` está vacía.
 
-Se identificaron 102 folios coincidentes entre las dos tablas pobladas. No es posible tener una única clave primaria global y conservar simultáneamente dos IDs iguales de registros diferentes. No se deduplican expedientes por nombre. La prioridad de conservación es `gestiones` original, `gestiones_historico2024`, `gestionesdos`; cualquier colisión recibe un folio nuevo por encima de todos los máximos y contadores de origen. Se conserva siempre la combinación de fuente e ID original. En este respaldo, se espera que los IDs remapeados sean 1098–1199 y el siguiente folio sea 1200, si no hay registros adicionales ni otros contadores en la base restaurada. El comando de verificación es la fuente real de los conteos posteriores a una migración.
+## Conteos
 
-La fecha de referencia del archivo es `FechaGestion` cuando existe y es válida, en caso contrario `FechaCreate` (en la sesión de base de datos configurada). Se conserva la fecha original, incluso cuando hay una fecha de referencia distinta. La sesión MySQL se configura UTC como el dump; la habilitación del botón usa `America/Mexico_City`. Si la base real usa otra convención de fecha, revisar las gestiones cercanas al cambio de año antes de migrar.
+| Entidad | Origen | V2 |
+|---|---:|---:|
+| Calles | 3,713 filas | 1,897 entradas |
+| Colonias | 485 filas | 399 entradas |
+| Códigos postales | 59 filas, además de valores en otros orígenes | 63 CP distintos |
+| Predios | 40,727 | 40,727 |
+| Lugares | 476,148 | 476,148 |
+| Domicilios compartidos o individuales | — | 376,039 |
+| Gestiones 2025 | 983 | 983 |
+| Gestiones 2026 | 218 | 218 |
+| Seguimientos no nulos | 1,111 | 1,111 |
+| Secciones | 266 | 266 |
+| Adjuntos | 83 | 83 |
 
-En `archivos_gestion` hay 83 referencias en el respaldo, 35 con un ID original que coincide en más de una fuente y 0 sin coincidencia en ninguna. La tabla de adjuntos no contiene una columna de origen. Los documentos no se reasignan en automático cuando la referencia es ambigua. El detalle solo muestra referencias no ambiguas; aún se requiere verificar los archivos físicos y su asociación. No se incluyen ni descargan archivos adjuntos en esta fase.
+Relaciones de lugar: 420,254 confirmadas por evidencia interna, 2,525 parciales y 53,369 pendientes. Las relaciones históricas de catálogos se conservan en equivalencias; las 166 incidencias individuales incluyen 77 calles libres sin equivalencia inequívoca y 4 referencias administrativas sin catálogo.
 
-## Seguridad de la transición
-
-1. Crear respaldo y restaurarlo en bases separadas; no ejecutar la aplicación anterior durante la migración real.
-2. `php artisan migrate` crea o normaliza catálogos, preserva las tablas fuente con nombres `respaldo_...` y crea la tabla canónica y el registro de folios. Las variantes de mayúsculas simultáneas y columnas de gestión no previstas provocan un error explícito; no se descartan silenciosamente.
-3. La importación se ejecuta en una transacción; verifica conteos antes de marcarla completa. Los renombrados y la creación de tablas son DDL no transaccional. Si falla, las fuentes se conservan bajo sus nombres de respaldo y se puede reintentar después de revisar el motivo. Si existe una importación parcial no reconocida, se detiene.
-4. El proceso inicial separa 2024 y años anteriores únicamente cuando hay registros y el año es archivable. Si no hay datos, no crea una tabla artificial. Los periodos 2025 y posteriores requieren la acción del administrador.
-5. Ejecutar `php artisan gestiones:verificar` y revisar los conteos, equivalencias de IDs y expedientes con adjuntos antes de liberar el servicio. No eliminar las tablas de respaldo hasta validar los documentos y completar la auditoría. No se incluyen dumps ni credenciales en este proyecto.
-
-## Consultas útiles de verificación (solo lectura)
-
-```sql
-SELECT fuente_original, COUNT(*) AS cantidad
-FROM registro_identificadores_gestion GROUP BY fuente_original;
-
-SELECT fuente_original, id_original, ID_Gestion, anio_archivo
-FROM registro_identificadores_gestion WHERE ID_Gestion <> id_original;
-
-SELECT YEAR(fecha_referencia) AS anio, COUNT(*) AS cantidad
-FROM gestiones GROUP BY anio;
-
-SELECT * FROM control_gestiones;
-SELECT * FROM archivos_anuales_gestiones ORDER BY anio;
-```
-
-Si se necesita recuperar una gestión por el ID anterior, se debe usar la fuente original junto con el ID anterior para localizar el folio global; un número por sí solo no identifica de manera inequívoca el registro heredado.
-
-## Evolución de esquema
-
-Las tablas anuales representan el esquema existente al momento de su creación. Una futura migración que añada columnas de negocio debe considerar las tablas activas y las anuales existentes, con pruebas de lectura y copia. No se recomienda cambiar el nombre de los campos heredados ni imponer llaves foráneas antes de validar catálogos y relaciones de los registros reales. En particular, el catálogo de colonias utilizado por la captura antigua no coincide en todos los listados históricos; se mantienen las columnas originales y la captura nueva consulta `cat_colonia`, como el formulario antiguo.
+No utilizar los SQL V1 anteriores ni el extractor antiguo. La migración no refleja cambios posteriores al respaldo. Si existen registros nuevos en producción, extraerlos y conciliar antes de cambiar de versión. Conserve siempre el dump original como respaldo histórico.
