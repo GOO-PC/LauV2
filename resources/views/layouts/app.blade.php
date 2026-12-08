@@ -8,7 +8,8 @@
  <meta name="apple-mobile-web-app-capable" content="yes">
  <meta name="apple-mobile-web-app-title" content="Laura">
  <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
- <link rel="apple-touch-icon" href="{{ asset('icons/icon-192.png') }}">
+ <link rel="icon" type="image/png" href="{{ asset('icons/laura-icon-192-v2.png') }}">
+ <link rel="apple-touch-icon" href="{{ asset('icons/laura-icon-192-v2.png') }}">
  <title>@yield('title','Laura') · {{ config('app.name') }}</title>
  <link rel="stylesheet" href="{{ asset('laura/css/bootstrap.min.css') }}">
  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
