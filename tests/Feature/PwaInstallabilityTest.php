@@ -12,7 +12,17 @@ class PwaInstallabilityTest extends TestCase
             ->assertOk()
             ->assertSee('rel="manifest"', false)
             ->assertSee('manifest.webmanifest', false)
-            ->assertSee('navigator.serviceWorker.register', false);
+            ->assertSee('navigator.serviceWorker.register', false)
+            ->assertSee('id="install-app"', false)
+            ->assertSee('beforeinstallprompt', false);
+    }
+
+    public function test_login_allows_the_password_to_be_shown(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('id="toggle-password"', false)
+            ->assertSee('passwordInput.type = isVisible ? \'password\' : \'text\'', false);
     }
 
     public function test_pwa_manifest_declares_required_icons(): void
