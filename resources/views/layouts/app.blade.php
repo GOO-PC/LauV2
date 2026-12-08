@@ -3,6 +3,12 @@
 <head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="csrf-token" content="{{ csrf_token() }}">
+ <meta name="theme-color" content="#4e73df">
+ <meta name="mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-title" content="Laura">
+ <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+ <link rel="apple-touch-icon" href="{{ asset('icons/icon-192.png') }}">
  <title>@yield('title','Laura') · {{ config('app.name') }}</title>
  <link rel="stylesheet" href="{{ asset('laura/css/bootstrap.min.css') }}">
  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -44,6 +50,15 @@
 </div>
 <script src="{{ asset('laura/js/bootstrap.bundle.min.js') }}"></script>
  <script src="{{ asset('laura/js/sidebar.js') }}?v=1"></script>
+<script>
+ if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+   navigator.serviceWorker.register('{{ asset('sw.js') }}').catch((error) => {
+    console.error('No se pudo registrar el service worker de Laura:', error);
+   });
+  });
+ }
+</script>
 @stack('scripts')
 </body>
 </html>
