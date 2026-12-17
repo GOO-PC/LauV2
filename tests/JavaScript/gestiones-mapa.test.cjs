@@ -13,7 +13,7 @@ function iniciar({ gps = true, editable = true, latitud = '', longitud = '', lea
             replaceChildren(...opciones) { this.options = opciones; this.value = opciones[0]?.value ?? ''; }
         };
     }
-    const elementos = Object.fromEntries(['mapaUbicacion', 'mapaUbicacionEstado', 'latitud', 'longitud', 'mapaUsarGps', 'mapaBuscarDireccion', 'mapaResultados', 'mapaDireccionEncontrada'].map(id => [id, campo()]));
+    const elementos = Object.fromEntries(['mapaUbicacion', 'mapaUbicacionEstado', 'latitud', 'longitud', 'mapaUsarGps', 'mapaBuscarDireccion', 'mapaUsarCoordenadas', 'mapaResultados', 'mapaDireccionEncontrada'].map(id => [id, campo()]));
     elementos.mapaUbicacion.dataset = { editable: String(editable), latitud, longitud, geocodificarUrl: '/gestiones/ubicar-direccion' };
     elementos.latitud.value = latitud;
     elementos.longitud.value = longitud;
@@ -21,8 +21,14 @@ function iniciar({ gps = true, editable = true, latitud = '', longitud = '', lea
     colonia.selectedOptions = [{ value: '1', dataset: { nombre: 'Centro', alcaldia: 'Cuauhtémoc' } }];
     const calle = campo('2');
     calle.selectedOptions = [{ textContent: 'Avenida Juárez' }];
+    const tipoDomicilio = campo('0');
+    const direccionForanea = campo();
     const libre = campo();
-    const camposDomicilio = { '[data-colonia]': colonia, '[data-calle]': calle, '[data-texto]': libre, '[data-cp]': campo('06050'), '[name="numero_exterior_gestion"]': campo('1') };
+    const camposDomicilio = {
+        '[data-tipo-domicilio]': tipoDomicilio, '[data-direccion-foranea]': direccionForanea,
+        '[data-colonia]': colonia, '[data-calle]': calle, '[data-texto]': libre, '[data-cp]': campo('06050'),
+        '[name="numero_exterior_gestion"]': campo('1')
+    };
     const domicilio = campo();
     domicilio.querySelector = selector => camposDomicilio[selector];
     const mapa = { listeners: {}, zoom: 11, setView(punto, zoom) { this.centro = punto; this.zoom = zoom; return this; }, getZoom() { return this.zoom; }, on(evento, funcion) { this.listeners[evento] = funcion; }, removeLayer() {}, invalidateSize() {} };
@@ -94,6 +100,17 @@ test('busca dirección del catálogo, permite elegir coincidencia y llena coorde
     assert.equal(app.elementos.latitud.value, '19.4400000');
 });
 
+test('busca domicilio foráneo con la dirección manual completa', async () => {
+    const app = iniciar();
+    app.camposDomicilio['[data-tipo-domicilio]'].value = '1';
+    app.camposDomicilio['[data-direccion-foranea]'].value = 'Calle 5 123, Colonia Centro, Puebla, Puebla, 72000';
+    const pendiente = app.elementos.mapaBuscarDireccion.emitir('click');
+    assert.equal(JSON.parse(app.peticiones[0].opciones.body).direccion, 'Calle 5 123, Colonia Centro, Puebla, Puebla, 72000');
+    app.peticiones[0].resolve({ ok: true, json: async () => ({ resultados: [{ latitud: 19.04, longitud: -98.2, nombre: 'Dirección completa' }] }) });
+    await pendiente;
+    assert.equal(app.elementos.latitud.value, '19.0400000');
+});
+
 test('dirección incompleta no consulta y calle libre se usa en la búsqueda', async () => {
     const app = iniciar();
     app.camposDomicilio['[data-calle]'].value = '';
@@ -131,6 +148,15 @@ test('coordenadas capturadas manualmente actualizan el pin y las vacías lo reti
     app.elementos.latitud.value = '';
     app.elementos.latitud.emitir('change');
     assert.match(app.elementos.mapaUbicacionEstado.textContent, /Haz clic/);
+});
+
+test('el botón ubicar coordenadas centra y marca la ubicación capturada', () => {
+    const app = iniciar();
+    app.elementos.latitud.value = '19.4';
+    app.elementos.longitud.value = '-99.1';
+    app.elementos.mapaUsarCoordenadas.emitir('click');
+    assert.equal(app.marcador.punto.lat, 19.4);
+    assert.equal(app.mapa.centro.lat, 19.4);
 });
 
 test('sin Leaflet permite capturar coordenadas manualmente y muestra el error', () => {

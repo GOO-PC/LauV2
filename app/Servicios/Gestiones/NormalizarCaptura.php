@@ -26,14 +26,15 @@ class NormalizarCaptura
     {
         $campos = ['Nombre', 'ApellidoP', 'ApellidoM', 'Correo', 'Descripcion', 'FSUAC', 'FCESAC'];
         foreach (['gestion', 'solicitante'] as $rol) {
-            foreach (['calle_texto', 'numero_exterior', 'numero_interior'] as $campo) {
+            foreach (['calle_texto', 'direccion_foranea', 'numero_exterior', 'numero_interior'] as $campo) {
                 $campos[] = $campo.'_'.$rol;
             }
         }
 
         foreach ($campos as $campo) {
             if (isset($datos[$campo]) && is_string($datos[$campo])) {
-                $valor = str_starts_with($campo, 'calle_texto_') ? self::calle($datos[$campo]) : self::texto($datos[$campo]);
+                $valor = str_starts_with($campo, 'calle_texto_') || str_starts_with($campo, 'direccion_foranea_')
+                    ? self::calle($datos[$campo]) : self::texto($datos[$campo]);
                 $datos[$campo] = $valor === '' ? null : $valor;
             }
         }

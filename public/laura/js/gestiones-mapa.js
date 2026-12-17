@@ -6,12 +6,14 @@
     const editable = contenedor.dataset.editable === 'true';
     const botonGps = document.getElementById('mapaUsarGps');
     const botonDireccion = document.getElementById('mapaBuscarDireccion');
+    const botonCoordenadas = document.getElementById('mapaUsarCoordenadas');
     if (!window.L) {
         estado.textContent = editable
             ? 'No se pudo cargar el mapa. Puedes ingresar las coordenadas manualmente.'
             : 'No se pudo cargar el mapa. Revisa la conexión y vuelve a cargar la página.';
         if (botonGps) botonGps.disabled = true;
         if (botonDireccion) botonDireccion.disabled = true;
+        if (botonCoordenadas) botonCoordenadas.disabled = true;
         return;
     }
 
@@ -97,6 +99,7 @@
 
         latitudInput.addEventListener('change', actualizarDesdeCampos);
         longitudInput.addEventListener('change', actualizarDesdeCampos);
+        botonCoordenadas?.addEventListener('click', actualizarDesdeCampos);
 
         // Invalidar respuestas pendientes en cuanto el usuario escriba coordenadas.
         latitudInput.addEventListener('input', () => revision++);
@@ -140,6 +143,9 @@
 
         function leerDireccion() {
             if (!domicilio) return '';
+            if (domicilio.querySelector('[data-tipo-domicilio]')?.value === '1') {
+                return domicilio.querySelector('[data-direccion-foranea]').value.trim();
+            }
             const colonia = domicilio.querySelector('[data-colonia]').selectedOptions[0];
             const calle = domicilio.querySelector('[data-calle]');
             const calleTexto = calle.value === 'libre'
@@ -181,7 +187,7 @@
 
             botonDireccion.disabled = true;
             resultadosContenedor.hidden = true;
-            estado.textContent = 'Buscando la dirección del lugar de la gestión…';
+            estado.textContent = 'Buscando la dirección. La ubicación automática puede ser aproximada; revisa el pin y arrástralo hasta el punto correcto si hace falta.';
             try {
                 const respuesta = await fetch(contenedor.dataset.geocodificarUrl, {
                     method: 'POST',

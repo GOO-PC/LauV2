@@ -18,6 +18,14 @@ class DomiciliosGestiones
     public function obtener(array $datos, string $rol, int $folio): ?int
     {
         $datos = NormalizarCaptura::datos($datos);
+        if (($datos['domicilio_foraneo_'.$rol] ?? false) && !empty($datos['direccion_foranea_'.$rol])) {
+            $direccion = NormalizarCaptura::calle($datos['direccion_foranea_'.$rol]);
+            $huella = hash('sha256', json_encode(['foranea',$direccion,$folio,$rol], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));
+            return (int) DB::table('domicilios')->insertGetId([
+                'id_calle'=>null,'id_colonia'=>null,'codigo_postal'=>null,'numero_exterior'=>null,
+                'numero_interior'=>null,'calle_texto'=>$direccion,'huella'=>$huella,
+            ], 'id_domicilio');
+        }
         $colonia = isset($datos['id_colonia_'.$rol]) ? (int) $datos['id_colonia_'.$rol] : null;
         if (!$colonia) { return null; }
         $calle = isset($datos['id_calle_'.$rol]) ? (int) $datos['id_calle_'.$rol] : null;

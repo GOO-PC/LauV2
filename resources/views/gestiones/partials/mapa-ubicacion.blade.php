@@ -6,6 +6,7 @@
 <div class="d-flex flex-wrap gap-2 mb-3">
     <button type="button" id="mapaUsarGps" class="btn btn-outline-primary"><i class="bi bi-crosshair me-1" aria-hidden="true"></i> Usar mi ubicación GPS</button>
     <button type="button" id="mapaBuscarDireccion" class="btn btn-outline-primary">Ubicar dirección</button>
+    <button type="button" id="mapaUsarCoordenadas" class="btn btn-outline-primary">Ubicar coordenadas</button>
 </div>
 <div id="mapaResultados" class="mb-3" hidden>
     <label for="mapaDireccionEncontrada" class="form-label">Coincidencias de la dirección: selecciona la correcta</label>
@@ -28,5 +29,5 @@
 
 @push('scripts')
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="{{ asset('laura/js/gestiones-mapa.js') }}?v=4"></script>
+<script src="{{ asset('laura/js/gestiones-mapa.js') }}?v=5"></script>
 @endpush

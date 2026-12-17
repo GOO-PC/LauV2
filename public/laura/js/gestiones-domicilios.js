@@ -7,6 +7,10 @@
     const habilitadores = [];
 
     for (const bloque of document.querySelectorAll('[data-domicilio]')) {
+        const modo = bloque.querySelector('[data-tipo-domicilio]');
+        const catalogo = bloque.querySelector('[data-domicilio-catalogo]');
+        const foraneo = bloque.querySelector('[data-domicilio-foraneo]');
+        const direccionForanea = bloque.querySelector('[data-direccion-foranea]');
         const colonia = bloque.querySelector('[data-colonia]');
         const calle = bloque.querySelector('[data-calle]');
         const cp = bloque.querySelector('[data-cp]');
@@ -14,10 +18,19 @@
 
         const habilitar = () => {
             const oculto = bloque.dataset.domicilio === 'solicitante' && mismo.value === '1';
+            const direccionManual = modo.value === '1';
+            catalogo.hidden = direccionManual;
+            foraneo.hidden = !direccionManual;
+            direccionForanea.disabled = oculto || !direccionManual;
+            direccionForanea.required = !oculto && direccionManual;
+            colonia.disabled = oculto || direccionManual;
+            colonia.required = !oculto && !direccionManual;
             const libre = calle.value === 'libre';
-            calle.disabled = oculto || !colonia.value;
-            texto.disabled = oculto || !libre;
-            texto.required = libre && !oculto;
+            calle.disabled = oculto || direccionManual || !colonia.value;
+            calle.required = !oculto && !direccionManual;
+            cp.disabled = oculto || direccionManual;
+            texto.disabled = oculto || direccionManual || !libre;
+            texto.required = libre && !oculto && !direccionManual;
             if (!libre) texto.value = '';
         };
         habilitadores.push(habilitar);
@@ -35,6 +48,7 @@
             habilitar();
         };
 
+        modo.addEventListener('change', habilitar);
         colonia.addEventListener('change', () => actualizar());
         calle.addEventListener('change', habilitar);
         actualizar(true);

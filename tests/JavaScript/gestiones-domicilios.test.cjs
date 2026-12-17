@@ -21,12 +21,18 @@ function iniciar({ colonia = '1', gestionLibre = false, solicitanteLibre = false
     const bloques = {};
     const textos = [];
     for (const rol of ['gestion', 'solicitante']) {
-        const campos = { '[data-colonia]': campo(colonia), '[data-calle]': campo(), '[data-cp]': campo(), '[data-texto]': campo() };
+        const campos = {
+            '[data-tipo-domicilio]': campo('0'),
+            '[data-domicilio-catalogo]': { hidden: false },
+            '[data-domicilio-foraneo]': { hidden: true },
+            '[data-direccion-foranea]': campo(),
+            '[data-colonia]': campo(colonia), '[data-calle]': campo(), '[data-cp]': campo(), '[data-texto]': campo()
+        };
         const libre = rol === 'gestion' ? gestionLibre : solicitanteLibre;
         campos['[data-calle]'].dataset.anterior = libre ? 'libre' : '';
         campos['[data-cp]'].dataset.anterior = '';
         campos['[data-texto]'].value = libre ? 'calle libre' : '';
-        textos.push(campos['[data-texto]']);
+        textos.push(campos['[data-texto]'], campos['[data-direccion-foranea]']);
         bloques[rol] = { dataset: { domicilio: rol }, campos, querySelector: selector => campos[selector] };
     }
     const nombre = campo('María Peña');
@@ -126,4 +132,19 @@ test('sin colonia seleccionada mantiene deshabilitada la selección de calle', (
     const app = iniciar({ colonia: '' });
     assert.equal(app.bloques.gestion.campos['[data-calle]'].disabled, true);
     assert.equal(app.bloques.gestion.campos['[data-texto]'].disabled, true);
+});
+
+test('el modo foráneo habilita la dirección manual y desactiva los catálogos', () => {
+    const app = iniciar();
+    const campos = app.bloques.gestion.campos;
+    campos['[data-tipo-domicilio]'].value = '1';
+    campos['[data-tipo-domicilio]'].emitir('change');
+    assert.equal(campos['[data-domicilio-catalogo]'].hidden, true);
+    assert.equal(campos['[data-domicilio-foraneo]'].hidden, false);
+    assert.equal(campos['[data-colonia]'].disabled, true);
+    assert.equal(campos['[data-direccion-foranea]'].disabled, false);
+    assert.equal(campos['[data-direccion-foranea]'].required, true);
+    campos['[data-direccion-foranea]'].value = 'Calle 5, Puebla';
+    campos['[data-direccion-foranea]'].emitir('input');
+    assert.equal(campos['[data-direccion-foranea]'].value, 'CALLE 5, PUEBLA');
 });

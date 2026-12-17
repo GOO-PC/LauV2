@@ -41,5 +41,5 @@
 
 @push('scripts')
 <script type="application/json" id="domiciliosCatalogos">{!! Illuminate\Support\Js::encode(['calles' => $callesPorColonia, 'codigos' => $codigosPorColonia]) !!}</script>
-<script src="{{ asset('laura/js/gestiones-domicilios.js') }}?v=1"></script>
+<script src="{{ asset('laura/js/gestiones-domicilios.js') }}?v=2"></script>
 @endpush

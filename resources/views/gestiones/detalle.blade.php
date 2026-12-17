@@ -16,7 +16,11 @@
 <div class="panel-card p-4 mb-4"><h2 class="h5">Domicilios del expediente</h2>
  <div class="row g-3">@foreach(['Lugar de la gestión'=>$ubicacion,'Domicilio del solicitante'=>$solicitante] as $titulo=>$domicilio)
  <div class="col-md-6"><h3 class="h6">{{ $titulo }}</h3>@if($domicilio)
- <p>{{ $domicilio->calle ?? $domicilio->calle_texto ?? 'Calle por confirmar' }} {{ $domicilio->numero_exterior }} @if($domicilio->numero_interior) Int. {{ $domicilio->numero_interior }} @endif<br>{{ $domicilio->colonia ?? 'Colonia por confirmar' }} · {{ $domicilio->codigo_postal ?? 'CP por confirmar' }}<br>{{ $domicilio->alcaldia ?? 'Alcaldía por confirmar' }}</p>
+ @if(!$domicilio->id_colonia && $domicilio->calle_texto)
+  <p>{{ $domicilio->calle_texto }}</p>
+ @else
+  <p>{{ $domicilio->calle ?? $domicilio->calle_texto ?? 'Calle por confirmar' }} {{ $domicilio->numero_exterior }} @if($domicilio->numero_interior) Int. {{ $domicilio->numero_interior }} @endif<br>{{ $domicilio->colonia ?? 'Colonia por confirmar' }} · {{ $domicilio->codigo_postal ?? 'CP por confirmar' }}<br>{{ $domicilio->alcaldia ?? 'Alcaldía por confirmar' }}</p>
+ @endif
  @else<p class="muted">Sin domicilio identificado.</p>@endif</div>@endforeach</div>
 </div>
 <div class="panel-card p-4 mb-4">

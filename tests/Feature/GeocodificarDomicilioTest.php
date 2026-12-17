@@ -41,6 +41,8 @@ class GeocodificarDomicilioTest extends TestCase
         Http::assertSentCount(1);
         Http::assertSent(fn ($solicitud) => $solicitud['q'] === $direccion['direccion']
             && $solicitud['countrycodes'] === 'mx'
+            && (int) $solicitud['addressdetails'] === 1
+            && (int) $solicitud['zoom'] === 18
             && $solicitud->hasHeader('User-Agent', config('services.geocodificacion.user_agent')));
     }
 
@@ -85,7 +87,7 @@ class GeocodificarDomicilioTest extends TestCase
             'tipos' => collect(), 'areas' => collect(), 'subdirecciones' => collect(),
             'callesPorColonia' => [], 'codigosPorColonia' => [],
             'errors' => new ViewErrorBag,
-        ])->assertSeeInOrder(['Seguimiento', 'Ubicación en el mapa', 'Usar mi ubicación GPS', 'Ubicar dirección', 'id="mapaUbicacion"', 'Guardar gestión'], false)
+        ])->assertSeeInOrder(['Seguimiento', 'Ubicación en el mapa', 'Usar mi ubicación GPS', 'Ubicar dirección', 'Ubicar coordenadas', 'id="mapaUbicacion"', 'Guardar gestión'], false)
             ->assertSee('data-latitud="19.43"', false)->assertSee('data-longitud="-99.17"', false);
     }
 }

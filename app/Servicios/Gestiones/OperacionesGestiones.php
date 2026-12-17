@@ -29,7 +29,7 @@ class OperacionesGestiones
             $solicitante = $mismo ? $ubicacion : $domicilios->obtener($datos, 'solicitante', $id);
             if (!$solicitante) { throw ValidationException::withMessages(['id_colonia_solicitante'=>'Captura el domicilio del solicitante.']); }
             foreach (['gestion','solicitante'] as $rol) {
-                foreach (['id_colonia','id_calle','calle_texto','codigo_postal','numero_exterior','numero_interior'] as $campo) {
+                foreach (['id_colonia','id_calle','calle_texto','direccion_foranea','domicilio_foraneo','codigo_postal','numero_exterior','numero_interior'] as $campo) {
                     unset($datos[$campo.'_'.$rol]);
                 }
             }

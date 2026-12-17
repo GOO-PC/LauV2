@@ -13,8 +13,16 @@ class GuardarGestion extends FormRequest
     {
         $datos = NormalizarCaptura::datos($this->all());
         foreach (['gestion', 'solicitante'] as $rol) {
+            $foraneo = filter_var($datos['domicilio_foraneo_'.$rol] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($foraneo !== null) {
+                $datos['domicilio_foraneo_'.$rol] = $foraneo ? '1' : '0';
+            }
+            $foraneo = $foraneo === true;
             $libre = ($datos['id_calle_'.$rol] ?? null) === 'libre';
-            $datos['calle_libre_'.$rol] = $libre;
+            $datos['calle_libre_'.$rol] = $libre && !$foraneo;
+            if ($foraneo) {
+                $datos['id_calle_'.$rol] = null;
+            }
             if ($libre) {
                 $datos['id_calle_'.$rol] = null;
             }
@@ -51,12 +59,15 @@ class GuardarGestion extends FormRequest
             $requerida = $rol === 'gestion' ? 'required' : 'required_if:domicilio_solicitante_mismo,0';
             $excluir = $rol === 'solicitante' ? ['exclude_if:domicilio_solicitante_mismo,1'] : [];
             $domicilioRequerido = $rol === 'gestion' || !$this->boolean('domicilio_solicitante_mismo');
+            $foraneo = $this->boolean('domicilio_foraneo_'.$rol);
             $libre = $this->boolean('calle_libre_'.$rol);
-            $reglas['id_colonia_'.$rol] = [...$excluir,$requerida,'nullable','integer',Rule::exists('colonias','id_colonia')
+            $reglas['domicilio_foraneo_'.$rol] = [...$excluir,'sometimes','boolean'];
+            $reglas['direccion_foranea_'.$rol] = [...$excluir,Rule::requiredIf($domicilioRequerido && $foraneo),'nullable','string','max:255'];
+            $reglas['id_colonia_'.$rol] = [...$excluir,...($foraneo ? ['exclude_if:domicilio_foraneo_'.$rol.',1'] : []),$requerida,'nullable','integer',Rule::exists('colonias','id_colonia')
                 ->where(fn ($consulta) => $consulta->whereIn('id_colonia', DomiciliosGestiones::coloniasDisponibles()->select('c.id_colonia')))];
-            $reglas['id_calle_'.$rol] = [...$excluir,Rule::requiredIf($domicilioRequerido && !$libre),'nullable','integer',Rule::exists('calles','id_calle')->where('activo',1)];
-            $reglas['calle_texto_'.$rol] = [...$excluir,Rule::requiredIf($domicilioRequerido && $libre),'nullable','string','max:255'];
-            $reglas['codigo_postal_'.$rol] = [...$excluir,'nullable','regex:/^[0-9]{5}$/',Rule::exists('codigos_postales','codigo_postal')];
+            $reglas['id_calle_'.$rol] = [...$excluir,...($foraneo ? ['exclude_if:domicilio_foraneo_'.$rol.',1'] : []),Rule::requiredIf($domicilioRequerido && !$libre),'nullable','integer',Rule::exists('calles','id_calle')->where('activo',1)];
+            $reglas['calle_texto_'.$rol] = [...$excluir,...($foraneo ? ['exclude_if:domicilio_foraneo_'.$rol.',1'] : []),Rule::requiredIf($domicilioRequerido && $libre),'nullable','string','max:255'];
+            $reglas['codigo_postal_'.$rol] = [...$excluir,...($foraneo ? ['exclude_if:domicilio_foraneo_'.$rol.',1'] : []),'nullable','regex:/^[0-9]{5}$/',Rule::exists('codigos_postales','codigo_postal')];
             $reglas['numero_exterior_'.$rol] = [...$excluir,'nullable','string','max:100'];
             $reglas['numero_interior_'.$rol] = [...$excluir,'nullable','string','max:100'];
         }
@@ -65,6 +76,14 @@ class GuardarGestion extends FormRequest
 
     public function attributes(): array
     {
-        return ['Nombre'=>'nombre','ApellidoP'=>'apellido paterno','ApellidoM'=>'apellido materno', 'id_colonia_gestion'=>'colonia de la gestión','id_calle_gestion'=>'calle de la gestión','id_colonia_solicitante'=>'colonia del solicitante','id_calle_solicitante'=>'calle del solicitante','ID_TipoGestion'=>'tipo de gestión','ID_AreaResponsable'=>'área responsable','ID_Subdireccion'=>'subdirección','FechaGestion'=>'fecha de gestión','Urgencia'=>'urgencia','Descripcion'=>'descripción'];
+        return [
+            'Nombre'=>'nombre','ApellidoP'=>'apellido paterno','ApellidoM'=>'apellido materno',
+            'id_colonia_gestion'=>'colonia de la gestión','id_calle_gestion'=>'calle de la gestión',
+            'id_colonia_solicitante'=>'colonia del solicitante','id_calle_solicitante'=>'calle del solicitante',
+            'domicilio_foraneo_gestion'=>'tipo de domicilio de la gestión','domicilio_foraneo_solicitante'=>'tipo de domicilio del solicitante',
+            'direccion_foranea_gestion'=>'dirección completa de la gestión','direccion_foranea_solicitante'=>'dirección completa del solicitante',
+            'ID_TipoGestion'=>'tipo de gestión','ID_AreaResponsable'=>'área responsable','ID_Subdireccion'=>'subdirección',
+            'FechaGestion'=>'fecha de gestión','Urgencia'=>'urgencia','Descripcion'=>'descripción',
+        ];
     }
 }

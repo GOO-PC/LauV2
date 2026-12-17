@@ -121,7 +121,7 @@ class CapturaDomiciliosTest extends TestCase
             'FechaGestion' => now()->toDateString(), 'ID_TipoGestion' => 1, 'ID_AreaResponsable' => 1, 'ID_Subdireccion' => 1, 'Urgencia' => 1,
             'id_colonia_gestion' => 1, 'id_calle_gestion' => 'libre', 'calle_texto_gestion' => '  calle   peña  ',
             'numero_exterior_gestion' => '10 a', 'numero_interior_gestion' => 'depto b', 'codigo_postal_gestion' => '11000',
-            'domicilio_solicitante_mismo' => true,
+            'domicilio_solicitante_mismo' => true, 'domicilio_foraneo_gestion' => false,
         ], $cambios);
     }
 
@@ -146,6 +146,58 @@ class CapturaDomiciliosTest extends TestCase
         self::assertTrue($respuesta['callesPorColonia'][1]->contains('id_calle', $calle->id_calle));
         app(OperacionesGestiones::class)->registrarSeguimiento(1, 'Revisión mañana', 1);
         $this->assertDatabaseHas('seguimientos_gestion', ['texto' => 'REVISIÓN MAÑANA']);
+    }
+
+    public function test_domicilio_foraneo_guarda_direccion_completa_sin_tocar_catalogos(): void
+    {
+        $calles = DB::table('calles')->count();
+        $relaciones = DB::table('calles_colonias')->count();
+        $this->post(route('gestiones.guardar'), $this->datos([
+            'domicilio_foraneo_gestion' => true,
+            'direccion_foranea_gestion' => '  Calle   5 123, Colonia Centro, Puebla, Puebla, 72000 ',
+        ]))->assertRedirect(route('gestiones.detalle', 1));
+
+        $this->assertDatabaseHas('domicilios', [
+            'id_calle' => null, 'id_colonia' => null, 'codigo_postal' => null,
+            'calle_texto' => 'CALLE 5 123, COLONIA CENTRO, PUEBLA, PUEBLA, 72000',
+        ]);
+        self::assertSame($calles, DB::table('calles')->count());
+        self::assertSame($relaciones, DB::table('calles_colonias')->count());
+    }
+
+    public function test_domicilio_foraneo_del_solicitante_tambien_se_captura_sin_catalogos(): void
+    {
+        $this->post(route('gestiones.guardar'), $this->datos([
+            'id_calle_gestion' => 1, 'calle_texto_gestion' => null,
+            'domicilio_solicitante_mismo' => false,
+            'domicilio_foraneo_solicitante' => true,
+            'direccion_foranea_solicitante' => 'Avenida Central 20, Toluca, Estado de México, 50000',
+        ]))->assertRedirect(route('gestiones.detalle', 1));
+
+        $this->assertDatabaseHas('domicilios', [
+            'id_calle' => null, 'id_colonia' => null,
+            'calle_texto' => 'AVENIDA CENTRAL 20, TOLUCA, ESTADO DE MÉXICO, 50000',
+        ]);
+        self::assertSame(2, DB::table('domicilios')->count());
+        self::assertSame(2, DB::table('calles')->count());
+        self::assertSame(2, DB::table('calles_colonias')->count());
+    }
+
+    public function test_domicilio_foraneo_requiere_direccion_completa(): void
+    {
+        $this->postJson(route('gestiones.guardar'), $this->datos([
+            'domicilio_foraneo_gestion' => true,
+            'direccion_foranea_gestion' => ' ',
+        ]))->assertUnprocessable()->assertJsonValidationErrors('direccion_foranea_gestion');
+        self::assertSame(0, DB::table('domicilios')->count());
+    }
+
+    public function test_rechaza_modalidad_de_domicilio_invalida(): void
+    {
+        $this->postJson(route('gestiones.guardar'), $this->datos([
+            'domicilio_foraneo_gestion' => 'desconocido',
+        ]))->assertUnprocessable()->assertJsonValidationErrors('domicilio_foraneo_gestion');
+        self::assertSame(0, DB::table('domicilios')->count());
     }
 
     public function test_reutiliza_calle_existente_y_agrega_solo_la_relacion_faltante(): void

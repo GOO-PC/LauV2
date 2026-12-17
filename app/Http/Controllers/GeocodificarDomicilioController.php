@@ -36,6 +36,8 @@ class GeocodificarDomicilioController extends Controller
                     'format' => 'jsonv2',
                     'countrycodes' => 'mx',
                     'accept-language' => 'es',
+                    'addressdetails' => 1,
+                    'zoom' => 18,
                     'limit' => 5,
                 ]);
         } catch (ConnectionException) {
