@@ -58,7 +58,7 @@ class CapturaDomiciliosTest extends TestCase
             }
             $tabla->string('huella')->unique();
         });
-        foreach (['tiposgestion' => ['ID_TipoGestion', 'TipoGestion'], 'areasresponsables' => ['ID_AreaResponsable', 'AreaResponsable'], 'subdirecciones' => ['ID_Subdireccion', 'Subdireccion']] as $nombre => [$pk, $etiqueta]) {
+        foreach (['tiposgestion' => ['ID_TipoGestion', 'TipoGestion'], 'areasresponsables' => ['ID_AreaResponsable', 'AreaResponsable'], 'subdirecciones' => ['ID_Subdireccion', 'Subdireccion'], 'origen' => ['ID_Origen', 'Origen']] as $nombre => [$pk, $etiqueta]) {
             Schema::create($nombre, function (Blueprint $tabla) use ($pk, $etiqueta): void {
                 $tabla->increments($pk);
                 $tabla->string($etiqueta);
@@ -77,15 +77,24 @@ class CapturaDomiciliosTest extends TestCase
             $tabla->integer('ID_Gestion')->primary();
             $tabla->string('fuente_original');
             $tabla->integer('id_original');
+            $tabla->integer('anio_archivo')->nullable();
         });
         Schema::create('gestiones', function (Blueprint $tabla): void {
             $tabla->integer('ID_Gestion')->primary();
             foreach (['Nombre', 'ApellidoP', 'ApellidoM', 'Correo', 'Celular', 'Descripcion', 'FSUAC', 'FCESAC', 'FechaGestion', 'fecha_referencia', 'fuente_original'] as $campo) {
                 $tabla->text($campo)->nullable();
             }
+            $tabla->json('datos_geograficos_originales')->nullable();
             foreach (['ID_Usuario', 'ID_TipoGestion', 'ID_AreaResponsable', 'ID_Subdireccion', 'id_original', 'id_domicilio_gestion', 'id_domicilio_solicitante', 'Estatus', 'Activo', 'Urgencia'] as $campo) {
                 $tabla->integer($campo);
             }
+            $tabla->integer('ID_Origen')->nullable();
+        });
+        Schema::create('archivos_gestion', function (Blueprint $tabla): void {
+            $tabla->integer('ID_Gestion')->nullable();
+            $tabla->integer('Estatus');
+            $tabla->string('Archivo');
+            $tabla->dateTime('Fecha')->nullable();
         });
         Schema::create('seguimientos_gestion', function (Blueprint $tabla): void {
             $tabla->integer('ID_Gestion');
@@ -130,6 +139,37 @@ class CapturaDomiciliosTest extends TestCase
         $this->get(route('gestiones.nueva'))->assertOk()->assertSee('COLONIA UNO')->assertSee('COLONIA DOS')
             ->assertDontSee('COLONIA OTRA ALCALDÍA')->assertDontSee('COLONIA INACTIVA')->assertDontSee('COLONIA SIN ALCALDÍA')
             ->assertDontSee('CALLE OTRA ALCALDÍA')->assertSee('value="libre"', false);
+    }
+
+    public function test_datos_completos_muestra_nombres_de_catalogo_en_lugar_de_identificadores(): void
+    {
+        DB::table('tiposgestion')->where('ID_TipoGestion', 1)->update(['TipoGestion' => 'ILUMINACIÓN URBANA']);
+        DB::table('areasresponsables')->where('ID_AreaResponsable', 1)->update(['AreaResponsable' => 'SERVICIOS PÚBLICOS']);
+        DB::table('subdirecciones')->where('ID_Subdireccion', 1)->update(['Subdireccion' => 'ALUMBRADO']);
+        DB::table('origen')->where('ID_Origen', 1)->update(['Origen' => 'VENTANILLA']);
+        DB::table('registro_identificadores_gestion')->insert([
+            'ID_Gestion' => 1270, 'fuente_original' => 'nueva', 'id_original' => 1270,
+        ]);
+        $domicilio = DB::table('domicilios')->insertGetId([
+            'id_calle' => null, 'id_colonia' => null, 'codigo_postal' => null,
+            'numero_exterior' => null, 'numero_interior' => null, 'calle_texto' => 'DIRECCIÓN DE PRUEBA',
+            'huella' => hash('sha256', 'dirección de prueba'),
+        ], 'id_domicilio');
+        DB::table('gestiones')->insert([
+            'ID_Gestion' => 1270, 'Nombre' => 'ANA', 'ID_Usuario' => 1,
+            'ID_TipoGestion' => 1, 'ID_AreaResponsable' => 1, 'ID_Subdireccion' => 1, 'ID_Origen' => 1,
+            'id_original' => 1270, 'fuente_original' => 'nueva', 'fecha_referencia' => now()->toDateString(),
+            'Estatus' => 1, 'Activo' => 1, 'Urgencia' => 1,
+            'id_domicilio_gestion' => $domicilio, 'id_domicilio_solicitante' => $domicilio,
+        ]);
+
+        $this->get(route('gestiones.detalle', 1270))->assertOk()
+            ->assertSee('Tipo de gestión')->assertSee('ILUMINACIÓN URBANA')
+            ->assertSee('Área responsable')->assertSee('SERVICIOS PÚBLICOS')
+            ->assertSee('Subdirección')->assertSee('ALUMBRADO')
+            ->assertSee('Origen')->assertSee('VENTANILLA')
+            ->assertDontSee('ID_TipoGestion')->assertDontSee('ID_AreaResponsable')
+            ->assertDontSee('ID_Subdireccion')->assertDontSee('ID_Origen');
     }
 
     public function test_guardar_crea_calle_relacion_y_gestion_en_mayusculas(): void

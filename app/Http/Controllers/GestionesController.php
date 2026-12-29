@@ -82,11 +82,25 @@ class GestionesController extends Controller
         $adjuntos = DB::table('archivos_gestion')->where('ID_Gestion',$gestion)->where('Estatus',1)->select('Archivo','Fecha')->get();
         $adjuntosAmbiguos = $registro->fuente_original !== 'nueva' && DB::table('archivos_gestion')
             ->where('id_gestion_original',$registro->id_original)->where('estado_relacion','ambigua')->where('Estatus',1)->exists();
+        $datosCompletos = (array) $registro;
+        $catalogos = [
+            'ID_TipoGestion' => ['Tipo de gestión', 'tiposgestion', 'ID_TipoGestion', 'TipoGestion'],
+            'ID_AreaResponsable' => ['Área responsable', 'areasresponsables', 'ID_AreaResponsable', 'AreaResponsable'],
+            'ID_Subdireccion' => ['Subdirección', 'subdirecciones', 'ID_Subdireccion', 'Subdireccion'],
+            'ID_Origen' => ['Origen', 'origen', 'ID_Origen', 'Origen'],
+        ];
+        foreach ($catalogos as $campo => [$etiqueta, $tablaCatalogo, $llave, $nombre]) {
+            $identificador = $datosCompletos[$campo] ?? null;
+            unset($datosCompletos[$campo]);
+            $datosCompletos[$etiqueta] = $identificador === null
+                ? null
+                : DB::table($tablaCatalogo)->where($llave, $identificador)->value($nombre) ?? 'Catálogo no disponible';
+        }
         $domicilios = app(DomiciliosGestiones::class);
         $ubicacion = $domicilios->consultar($registro->id_domicilio_gestion);
         $solicitante = $domicilios->consultar($registro->id_domicilio_solicitante);
         $seguimientos = DB::table('seguimientos_gestion')->where('ID_Gestion',$gestion)->orderBy('id_seguimiento')->get();
-        return view('gestiones.detalle',compact('registro','esArchivo','adjuntos','adjuntosAmbiguos','ubicacion','solicitante','seguimientos'));
+        return view('gestiones.detalle',compact('registro','datosCompletos','esArchivo','adjuntos','adjuntosAmbiguos','ubicacion','solicitante','seguimientos'));
     }
 
     public function cerrar(int $gestion, OperacionesGestiones $operaciones)
